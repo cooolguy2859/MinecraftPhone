@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "dev.mcgee.minecraftphone.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "HeldItemRendererMixin",
+    "MinecraftClientMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
