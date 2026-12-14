@@ -1127,16 +1127,12 @@ public final class PhoneScreen extends Screen {
             int modeY = screenY + 84;
             if (my >= modeY && my <= modeY + 27) {
                 if (mx >= screenX + 10 && mx <= screenX + 10 + half) {
+                    callCameraAllowed = false;
                     selectedCallMode = "voice";
                     return true;
                 }
                 if (mx >= screenX + 20 + half && mx <= screenX + screenW - 10) {
                     selectedCallMode = "facetime";
-                    return true;
-                }
-                if (mx >= screenX + 10 && mx <= screenX + 10 + half) {
-                    callCameraAllowed = false;
-                    selectedCallMode = "voice";
                     return true;
                 }
             }
