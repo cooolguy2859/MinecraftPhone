@@ -899,6 +899,28 @@ public final class PhoneScreen extends Screen {
                 (int) ((mouseY - browserTop()) * BrowserManager.VIEW_HEIGHT / browserHeight())));
     }
 
+    private int callBrowserPixelX(double mouseX) {
+        int left = screenX + 8;
+        int width = screenW - 16;
+        return Math.max(0, Math.min(BrowserManager.CALL_VIEW_WIDTH - 1,
+                (int) ((mouseX - left) * BrowserManager.CALL_VIEW_WIDTH / width)));
+    }
+
+    private int callBrowserPixelY(double mouseY) {
+        int top = screenY + 117;
+        int height = screenH - 187;
+        return Math.max(0, Math.min(BrowserManager.CALL_VIEW_HEIGHT - 1,
+                (int) ((mouseY - top) * BrowserManager.CALL_VIEW_HEIGHT / height)));
+    }
+
+    private boolean isInsideCallBrowser(double mouseX, double mouseY) {
+        int left = screenX + 8;
+        int top = screenY + 117;
+        int right = left + screenW - 16;
+        int bottom = top + screenH - 187;
+        return mouseX >= left && mouseX < right && mouseY >= top && mouseY < bottom;
+    }
+
     private static int toAwtKey(int key) {
         if (key >= GLFW.GLFW_KEY_A && key <= GLFW.GLFW_KEY_Z) return key;
         if (key >= GLFW.GLFW_KEY_0 && key <= GLFW.GLFW_KEY_9) return key;
@@ -1214,8 +1236,7 @@ public final class PhoneScreen extends Screen {
             int bh = screenH - 187;
             if (mx >= bx && mx < bx + bw && my >= by && my < by + bh) {
                 BrowserManager.mousePress("call",
-                        (mx - bx) * BrowserManager.viewWidth("call") / bw,
-                        (my - by) * BrowserManager.viewHeight("call") / bh, click.button());
+                        callBrowserPixelX(mx), callBrowserPixelY(my), click.button());
                 return true;
             }
         }
@@ -1310,6 +1331,11 @@ public final class PhoneScreen extends Screen {
                     browserPixelY(scaledClick.y()), scaledClick.button());
             return true;
         }
+        if ("active_call".equals(page)) {
+            BrowserManager.mouseRelease("call", callBrowserPixelX(scaledClick.x()),
+                    callBrowserPixelY(scaledClick.y()), scaledClick.button());
+            return true;
+        }
         return super.mouseReleased(scaledClick);
     }
 
@@ -1321,6 +1347,11 @@ public final class PhoneScreen extends Screen {
                     browserPixelY(scaledClick.y()), scaledClick.button());
             return true;
         }
+        if ("active_call".equals(page)) {
+            BrowserManager.mouseDrag("call", callBrowserPixelX(scaledClick.x()),
+                    callBrowserPixelY(scaledClick.y()), scaledClick.button());
+            return true;
+        }
         return super.mouseDragged(scaledClick, offsetX / layoutScale, offsetY / layoutScale);
     }
 
@@ -1330,6 +1361,8 @@ public final class PhoneScreen extends Screen {
         double scaledY = layoutY(mouseY);
         if (isBrowserPage() && isInsideBrowser(scaledX, scaledY)) {
             BrowserManager.mouseMove(page, browserPixelX(scaledX), browserPixelY(scaledY));
+        } else if ("active_call".equals(page) && isInsideCallBrowser(scaledX, scaledY)) {
+            BrowserManager.mouseMove("call", callBrowserPixelX(scaledX), callBrowserPixelY(scaledY));
         }
         super.mouseMoved(scaledX, scaledY);
     }
@@ -1342,6 +1375,11 @@ public final class PhoneScreen extends Screen {
             BrowserManager.mouseScroll(page, browserPixelX(scaledX), browserPixelY(scaledY), verticalAmount);
             return true;
         }
+        if ("active_call".equals(page) && isInsideCallBrowser(scaledX, scaledY)) {
+            BrowserManager.mouseScroll("call", callBrowserPixelX(scaledX),
+                    callBrowserPixelY(scaledY), verticalAmount);
+            return true;
+        }
         return super.mouseScrolled(scaledX, scaledY, horizontalAmount, verticalAmount);
     }
 
@@ -1349,6 +1387,10 @@ public final class PhoneScreen extends Screen {
     public boolean charTyped(CharInput input) {
         if (isBrowserPage()) {
             BrowserManager.typeCharacter(page, input.codepoint());
+            return true;
+        }
+        if ("active_call".equals(page)) {
+            BrowserManager.typeCharacter("call", input.codepoint());
             return true;
         }
         return super.charTyped(input);
@@ -1395,6 +1437,14 @@ public final class PhoneScreen extends Screen {
             int awtKey = toAwtKey(key);
             if (awtKey != -1) {
                 BrowserManager.keyPress(page, awtKey, 0);
+            }
+            return true;
+        }
+
+        if ("active_call".equals(page)) {
+            int awtKey = toAwtKey(key);
+            if (awtKey != -1) {
+                BrowserManager.keyPress("call", awtKey, 0);
             }
             return true;
         }
