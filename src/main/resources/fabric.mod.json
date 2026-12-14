@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "minecraftphone",
+  "version": "${version}",
+  "name": "Minecraft Phone",
+  "description": "An iPhone-inspired smartphone interface with contacts, server messages, camera screenshots, gallery, cases and mini-games.",
+  "authors": ["mcgee"],
+  "contact": {
+    "sources": "https://github.com/cooolguy2859/MinecraftPhone"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.mcgee.minecraftphone.MinecraftPhoneClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.4",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
