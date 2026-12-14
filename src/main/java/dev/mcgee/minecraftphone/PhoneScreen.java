@@ -165,9 +165,6 @@ public final class PhoneScreen extends Screen {
         if ("games".equals(page) && tetris != null) {
             tetris.tick();
         }
-        if ("camera".equals(page)) {
-            PhoneCameraPreview.tick(client);
-        }
     }
 
     @Override
