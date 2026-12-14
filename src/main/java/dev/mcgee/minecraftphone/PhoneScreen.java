@@ -1,0 +1,888 @@
+package dev.mcgee.minecraftphone;
+
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Click;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.EditBoxWidget;
+import net.minecraft.client.input.KeyInput;
+import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.client.util.ScreenshotRecorder;
+import net.minecraft.text.Text;
+import org.lwjgl.glfw.GLFW;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+
+public final class PhoneScreen extends Screen {
+    private static final String[] APPS = {
+            "Messages", "Contacts", "Calls",
+            "Gallery", "Camera", "Music",
+            "Settings", "Games", "Cases",
+            "Notes", "Calendar", "Gram"
+    };
+
+    private static final int[] APP_COLORS = {
+            0xFF20B96B, 0xFF2687D7, 0xFF35B978,
+            0xFFE2A33A, 0xFF768FA4, 0xFFB84AA1,
+            0xFF737B8B, 0xFF13A5A0, 0xFF7046B8,
+            0xFFE18B35, 0xFF2779C8, 0xFFCE4774
+    };
+
+    private static final String[] APP_SYMBOLS = {
+            "M", "C", "☎", "G", "◎", "♪",
+            "⚙", "T", "◆", "N", "31", "G"
+    };
+
+    private static final int[] CASE_COLORS = {
+            0xFF171923, 0xFF102E48, 0xFF3C1E57,
+            0xFF174B39, 0xFF71351D, 0xFFB6A7A0
+    };
+
+    private static final int[] WALLPAPERS = {
+            0xFF102D5C, 0xFF142D2A, 0xFF3B1B50,
+            0xFF4C2331, 0xFF142331
+    };
+
+    private static final Map<String, List<String>> MESSAGE_HISTORY = new HashMap<>();
+
+    private static int selectedCase;
+    private static int selectedWallpaper;
+    private static boolean musicPlaying;
+
+    private String page;
+    private final String targetPlayer;
+    private EditBoxWidget composer;
+    private EditBoxWidget notesBox;
+
+    private int phoneX;
+    private int phoneY;
+    private int phoneW;
+    private int phoneH;
+    private int screenX;
+    private int screenY;
+    private int screenW;
+    private int screenH;
+    private TetrisGame tetris;
+
+    public PhoneScreen() {
+        this("lock", null);
+    }
+
+    private PhoneScreen(String page, String targetPlayer) {
+        super(Text.literal("Minecraft Phone"));
+        this.page = page;
+        this.targetPlayer = targetPlayer;
+        if ("games".equals(page)) {
+            this.tetris = new TetrisGame();
+        }
+    }
+
+    @Override
+    protected void init() {
+        calculateLayout();
+
+        if ("chat".equals(page)) {
+            composer = EditBoxWidget.builder()
+                    .x(screenX + 10)
+                    .y(screenY + screenH - 47)
+                    .placeholder(Text.literal("Message..."))
+                    .textColor(0xFF202536)
+                    .hasBackground(true)
+                    .build(textRenderer, screenW - 78, 25, Text.empty());
+            composer.setMaxLength(256);
+            addDrawableChild(composer);
+        }
+
+        if ("notes".equals(page)) {
+            notesBox = EditBoxWidget.builder()
+                    .x(screenX + 12)
+                    .y(screenY + 112)
+                    .placeholder(Text.literal("Write a note..."))
+                    .textColor(0xFF202536)
+                    .hasBackground(true)
+                    .build(textRenderer, screenW - 24, 126, Text.empty());
+            notesBox.setMaxLength(2000);
+            addDrawableChild(notesBox);
+        }
+    }
+
+    private void calculateLayout() {
+        phoneH = Math.min(500, height - 24);
+        phoneW = Math.max(220, Math.round(phoneH * 0.56f));
+        phoneX = (width - phoneW) / 2;
+        phoneY = (height - phoneH) / 2;
+        screenX = phoneX + 11;
+        screenY = phoneY + 14;
+        screenW = phoneW - 22;
+        screenH = phoneH - 28;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if ("games".equals(page) && tetris != null) {
+            tetris.tick();
+        }
+    }
+
+    @Override
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        calculateLayout();
+        context.fill(0, 0, width, height, 0xB9000000);
+
+        // Phone shell and glass.
+        context.fill(phoneX - 5, phoneY - 5, phoneX + phoneW + 5, phoneY + phoneH + 5, 0xFF05060A);
+        context.fill(phoneX, phoneY, phoneX + phoneW, phoneY + phoneH, CASE_COLORS[selectedCase]);
+        context.fill(screenX, screenY, screenX + screenW, screenY + screenH, 0xFF080D18);
+        context.fill(screenX + 5, screenY + 5, screenX + screenW - 5,
+                screenY + screenH - 5, 0xFF101827);
+
+        drawStatusBar(context);
+        drawCurrentPage(context, mouseX, mouseY);
+
+        // The home indicator is always visible like a modern phone.
+        context.fill(screenX + screenW / 2 - 28, screenY + screenH - 10,
+                screenX + screenW / 2 + 28, screenY + screenH - 7, 0xFFE8EDF7);
+
+        super.render(context, mouseX, mouseY, deltaTicks);
+    }
+
+    private void drawStatusBar(DrawContext context) {
+        String time = java.time.LocalTime.now().format(
+                java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+        context.drawTextWithShadow(textRenderer, time, screenX + 13, screenY + 12, 0xFFFFFFFF);
+        context.drawTextWithShadow(textRenderer, "5G", screenX + screenW - 54, screenY + 12, 0xFFFFFFFF);
+        context.fill(screenX + screenW - 30, screenY + 12,
+                screenX + screenW - 13, screenY + 21, 0xFFFFFFFF);
+        context.fill(screenX + screenW - 28, screenY + 14,
+                screenX + screenW - 16, screenY + 19, 0xFF37C878);
+        context.fill(screenX + screenW / 2 - 27, screenY + 5,
+                screenX + screenW / 2 + 27, screenY + 17, 0xFF03050A);
+    }
+
+    private void drawCurrentPage(DrawContext context, int mouseX, int mouseY) {
+        switch (page) {
+            case "lock" -> drawLockScreen(context);
+            case "home" -> drawHome(context, mouseX, mouseY);
+            case "messages" -> drawPlayerPicker(context, "Messages", "Choose someone online to message.");
+            case "contacts" -> drawPlayerPicker(context, "Contacts", "Online players on this server.");
+            case "calls" -> drawPlayerPicker(context, "Calls", "Choose a player to open the call screen.");
+            case "chat" -> drawChat(context);
+            case "active_call" -> drawActiveCall(context);
+            case "gallery" -> drawGallery(context);
+            case "camera" -> drawCamera(context);
+            case "music" -> drawMusic(context);
+            case "settings" -> drawSettings(context);
+            case "cases" -> drawCases(context);
+            case "games" -> drawGames(context);
+            case "notes" -> drawNotes(context);
+            case "calendar" -> drawCalendar(context);
+            case "gram" -> drawGram(context);
+            default -> drawHome(context, mouseX, mouseY);
+        }
+
+        if (!"lock".equals(page) && !"home".equals(page)) {
+            drawBackHeader(context, pageTitle());
+        }
+    }
+
+    private void drawLockScreen(DrawContext context) {
+        int wallpaper = WALLPAPERS[selectedWallpaper];
+        context.fill(screenX + 5, screenY + 25, screenX + screenW - 5,
+                screenY + screenH - 5, wallpaper);
+        String time = java.time.LocalTime.now().format(
+                java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+        context.drawCenteredTextWithShadow(textRenderer, time,
+                screenX + screenW / 2, screenY + 116, 0xFFFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer,
+                java.time.LocalDate.now().format(
+                        java.time.format.DateTimeFormatter.ofPattern("EEEE, MMMM d")),
+                screenX + screenW / 2, screenY + 145, 0xFFE1E8F4);
+        context.drawCenteredTextWithShadow(textRenderer, "Minecraft Phone",
+                screenX + screenW / 2, screenY + 205, 0xFFFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer, "Tap to unlock",
+                screenX + screenW / 2, screenY + screenH - 42, 0xFFFFFFFF);
+    }
+
+    private void drawHome(DrawContext context, int mouseX, int mouseY) {
+        context.fill(screenX + 5, screenY + 26, screenX + screenW - 5,
+                screenY + screenH - 5, WALLPAPERS[selectedWallpaper]);
+        context.drawTextWithShadow(textRenderer, "Good day!", screenX + 13, screenY + 39, 0xFFFFFFFF);
+        context.drawTextWithShadow(textRenderer, "Minecraft • " + worldLabel(),
+                screenX + 13, screenY + 55, 0xFFC7D7EE);
+        context.fill(screenX + 10, screenY + 75, screenX + screenW - 10,
+                screenY + 96, 0xFFE7EBF3);
+        context.drawTextWithShadow(textRenderer, "⌕  Search apps",
+                screenX + 18, screenY + 82, 0xFF1E2633);
+
+        int columns = 3;
+        int tileW = (screenW - 26) / columns;
+        int tileH = 65;
+        int startX = screenX + 8;
+        int startY = screenY + 110;
+
+        for (int i = 0; i < APPS.length; i++) {
+            int col = i % columns;
+            int row = i / columns;
+            int x = startX + col * tileW;
+            int y = startY + row * tileH;
+            int iconSize = 34;
+            int iconX = x + (tileW - iconSize) / 2;
+            context.fill(iconX, y, iconX + iconSize, y + iconSize, APP_COLORS[i]);
+            context.drawCenteredTextWithShadow(textRenderer, APP_SYMBOLS[i],
+                    iconX + iconSize / 2, y + 10, 0xFFFFFFFF);
+            context.drawCenteredTextWithShadow(textRenderer, APPS[i],
+                    x + tileW / 2, y + 40, 0xFFFFFFFF);
+        }
+
+        // Dock.
+        int dockY = screenY + screenH - 47;
+        context.fill(screenX + 12, dockY, screenX + screenW - 12,
+                dockY + 28, 0xAA030711);
+        String[] dock = {"Calls", "Messages", "Camera"};
+        for (int i = 0; i < dock.length; i++) {
+            int x = screenX + 35 + i * ((screenW - 70) / 2);
+            int color = i == 0 ? 0xFF24A95D : i == 1 ? 0xFF20B96B : 0xFF71899E;
+            context.fill(x - 10, dockY + 4, x + 10, dockY + 23, color);
+            context.drawCenteredTextWithShadow(textRenderer,
+                    i == 0 ? "☎" : i == 1 ? "M" : "◎", x, dockY + 9, 0xFFFFFFFF);
+        }
+    }
+
+    private void drawBackHeader(DrawContext context, String title) {
+        context.fill(screenX + 6, screenY + 27, screenX + screenW - 6,
+                screenY + 58, 0xFF121E30);
+        context.drawTextWithShadow(textRenderer, "‹ Back",
+                screenX + 12, screenY + 39, 0xFF8FC6FF);
+        context.drawCenteredTextWithShadow(textRenderer, title,
+                screenX + screenW / 2, screenY + 39, 0xFFFFFFFF);
+    }
+
+    private void drawPlayerPicker(DrawContext context, String title, String subtitle) {
+        context.drawTextWithShadow(textRenderer, subtitle, screenX + 12,
+                screenY + 69, 0xFFB9C5D8);
+        List<String> names = onlinePlayers();
+        if (names.isEmpty()) {
+            context.drawCenteredTextWithShadow(textRenderer,
+                    "No other players online", screenX + screenW / 2,
+                    screenY + 150, 0xFFE7EAF0);
+            context.drawCenteredTextWithShadow(textRenderer,
+                    "Join a multiplayer server", screenX + screenW / 2,
+                    screenY + 168, 0xFF9BA9BD);
+            return;
+        }
+
+        int y = screenY + 97;
+        for (int i = 0; i < Math.min(8, names.size()); i++) {
+            String name = names.get(i);
+            context.fill(screenX + 10, y, screenX + screenW - 10, y + 29, 0xFF1C2B40);
+            context.fill(screenX + 15, y + 5, screenX + 34, y + 24,
+                    0xFF337BC0);
+            context.drawCenteredTextWithShadow(textRenderer,
+                    name.substring(0, 1).toUpperCase(), screenX + 24, y + 10, 0xFFFFFFFF);
+            context.drawTextWithShadow(textRenderer, name, screenX + 42, y + 10, 0xFFFFFFFF);
+            context.drawTextWithShadow(textRenderer, "Online", screenX + screenW - 48,
+                    y + 10, 0xFF5BDD91);
+            y += 34;
+        }
+    }
+
+    private void drawChat(DrawContext context) {
+        context.drawTextWithShadow(textRenderer, "Chat with " + targetPlayer,
+                screenX + 12, screenY + 70, 0xFFFFFFFF);
+        List<String> messages = MESSAGE_HISTORY.getOrDefault(targetPlayer, List.of());
+        int y = screenY + 101;
+        int max = Math.min(9, messages.size());
+        for (int i = Math.max(0, messages.size() - max); i < messages.size(); i++) {
+            String message = messages.get(i);
+            int color = message.startsWith("You:") ? 0xFF155C3A : 0xFF1D344E;
+            context.fill(screenX + 12, y, screenX + screenW - 12, y + 25, color);
+            context.drawTextWithShadow(textRenderer, trim(message, 31),
+                    screenX + 18, y + 8, 0xFFFFFFFF);
+            y += 30;
+        }
+        context.fill(screenX + screenW - 56, screenY + screenH - 48,
+                screenX + screenW - 10, screenY + screenH - 22, 0xFF2479D0);
+        context.drawCenteredTextWithShadow(textRenderer, "Send",
+                screenX + screenW - 33, screenY + screenH - 39, 0xFFFFFFFF);
+        context.drawTextWithShadow(textRenderer, "Uses this server's /msg command",
+                screenX + 12, screenY + screenH - 65, 0xFF9BAFC9);
+    }
+
+    private void drawActiveCall(DrawContext context) {
+        context.drawCenteredTextWithShadow(textRenderer, "☎",
+                screenX + screenW / 2, screenY + 113, 0xFF55D78A);
+        context.drawCenteredTextWithShadow(textRenderer, targetPlayer,
+                screenX + screenW / 2, screenY + 158, 0xFFFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer, "Call interface preview",
+                screenX + screenW / 2, screenY + 181, 0xFFC5CFDE);
+        context.drawCenteredTextWithShadow(textRenderer, "No voice service is connected.",
+                screenX + screenW / 2, screenY + 218, 0xFFFFD27A);
+        context.drawCenteredTextWithShadow(textRenderer, "A compatible voice integration is needed",
+                screenX + screenW / 2, screenY + 234, 0xFFFFD27A);
+        drawPill(context, "End call", screenX + 52, screenY + screenH - 65,
+                screenW - 104, 30, 0xFFDA3D54);
+    }
+
+    private void drawCamera(DrawContext context) {
+        context.drawTextWithShadow(textRenderer, "Camera preview",
+                screenX + 12, screenY + 70, 0xFFFFFFFF);
+        int top = screenY + 94;
+        int bottom = screenY + screenH - 104;
+        context.fill(screenX + 10, top, screenX + screenW - 10,
+                bottom, 0xFF264B76);
+        context.fill(screenX + 10, top + (bottom - top) / 2,
+                screenX + screenW - 10, top + (bottom - top) / 2 + 2, 0x557FFFFFFF);
+        context.fill(screenX + screenW / 2 - 1, top,
+                screenX + screenW / 2 + 1, bottom, 0x557FFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer, "Aim your game view",
+                screenX + screenW / 2, top + 15, 0xFFFFFFFF);
+        drawPill(context, "Capture screenshot", screenX + 20,
+                screenY + screenH - 76, screenW - 40, 32, 0xFFDBE3EF);
+        context.drawCenteredTextWithShadow(textRenderer, "Saved to screenshots/",
+                screenX + screenW / 2, screenY + screenH - 34, 0xFFB8C7D9);
+    }
+
+    private void drawGallery(DrawContext context) {
+        context.drawTextWithShadow(textRenderer, "Recent screenshots",
+                screenX + 12, screenY + 70, 0xFFFFFFFF);
+        File folder = new File(client.runDirectory, "screenshots");
+        File[] images = folder.listFiles((dir, name) ->
+                name.toLowerCase().endsWith(".png"));
+        if (images == null || images.length == 0) {
+            context.drawCenteredTextWithShadow(textRenderer,
+                    "No photos yet", screenX + screenW / 2, screenY + 145, 0xFFE7EAF0);
+            context.drawCenteredTextWithShadow(textRenderer,
+                    "Take one in the Camera app", screenX + screenW / 2,
+                    screenY + 166, 0xFF9BA9BD);
+            return;
+        }
+        List<File> recent = new ArrayList<>(List.of(images));
+        recent.sort(Comparator.comparingLong(File::lastModified).reversed());
+        int y = screenY + 95;
+        for (int i = 0; i < Math.min(8, recent.size()); i++) {
+            File image = recent.get(i);
+            context.fill(screenX + 10, y, screenX + screenW - 10, y + 27, 0xFF1D2C40);
+            context.drawTextWithShadow(textRenderer, trim(image.getName(), 28),
+                    screenX + 17, y + 9, 0xFFFFFFFF);
+            y += 32;
+        }
+        context.drawTextWithShadow(textRenderer, "Files are stored in .minecraft/screenshots",
+                screenX + 10, screenY + screenH - 36, 0xFF9BAFC9);
+    }
+
+    private void drawMusic(DrawContext context) {
+        context.drawCenteredTextWithShadow(textRenderer, "♫",
+                screenX + screenW / 2, screenY + 104, 0xFF57D59B);
+        context.drawCenteredTextWithShadow(textRenderer, "Minecraft Music",
+                screenX + screenW / 2, screenY + 151, 0xFFFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer,
+                musicPlaying ? "Playback demo is on" : "No playlist selected",
+                screenX + screenW / 2, screenY + 174, 0xFFB5C2D6);
+        drawPill(context, musicPlaying ? "Pause" : "Play demo",
+                screenX + 42, screenY + 220, screenW - 84, 32, 0xFF266DBB);
+        context.drawCenteredTextWithShadow(textRenderer,
+                "Add-on music files can be connected later.",
+                screenX + screenW / 2, screenY + 270, 0xFF9BAFC9);
+    }
+
+    private void drawSettings(DrawContext context) {
+        context.drawTextWithShadow(textRenderer, "Personalize your phone",
+                screenX + 12, screenY + 72, 0xFFFFFFFF);
+        drawPill(context, "Change wallpaper", screenX + 14, screenY + 115,
+                screenW - 28, 31, 0xFF315B92);
+        drawPill(context, "Change phone case", screenX + 14, screenY + 158,
+                screenW - 28, 31, 0xFF315B92);
+        context.drawTextWithShadow(textRenderer, "Wallpaper " + (selectedWallpaper + 1),
+                screenX + 18, screenY + 205, 0xFFB8C7D9);
+        context.drawTextWithShadow(textRenderer, "Case " + (selectedCase + 1),
+                screenX + 18, screenY + 224, 0xFFB8C7D9);
+        context.drawTextWithShadow(textRenderer, "Open phone: P",
+                screenX + 18, screenY + 270, 0xFFB8C7D9);
+    }
+
+    private void drawCases(DrawContext context) {
+        context.drawCenteredTextWithShadow(textRenderer, "Choose your case",
+                screenX + screenW / 2, screenY + 76, 0xFFFFFFFF);
+        String[] labels = {"Graphite", "Ocean", "Violet", "Forest", "Amber", "Pearl"};
+        for (int i = 0; i < labels.length; i++) {
+            int col = i % 2;
+            int row = i / 2;
+            int x = screenX + 15 + col * (screenW / 2);
+            int y = screenY + 112 + row * 77;
+            context.fill(x, y, x + 76, y + 54, CASE_COLORS[i]);
+            context.drawCenteredTextWithShadow(textRenderer, labels[i],
+                    x + 38, y + 60, 0xFFFFFFFF);
+            if (selectedCase == i) {
+                context.fill(x + 69, y + 4, x + 73, y + 8, 0xFF55E39B);
+            }
+        }
+    }
+
+    private void drawGames(DrawContext context) {
+        context.drawTextWithShadow(textRenderer, "TETRIS",
+                screenX + 12, screenY + 69, 0xFFFFFFFF);
+        context.drawTextWithShadow(textRenderer, "← → move   ↓ drop   SPACE rotate",
+                screenX + 12, screenY + 86, 0xFFBAC9DE);
+        int cell = Math.max(7, Math.min(10, screenW / 24));
+        int boardW = TetrisGame.WIDTH * cell;
+        int boardH = TetrisGame.HEIGHT * cell;
+        int bx = screenX + (screenW - boardW) / 2;
+        int by = screenY + 110;
+        context.fill(bx - 3, by - 3, bx + boardW + 3, by + boardH + 3, 0xFF03050B);
+
+        for (int y = 0; y < TetrisGame.HEIGHT; y++) {
+            for (int x = 0; x < TetrisGame.WIDTH; x++) {
+                int color = tetris.board[y][x];
+                drawTetrisCell(context, bx + x * cell, by + y * cell, cell,
+                        color == 0 ? 0xFF172337 : color);
+            }
+        }
+
+        for (int[] part : tetris.active) {
+            int px = tetris.x + part[0];
+            int py = tetris.y + part[1];
+            if (py >= 0 && py < TetrisGame.HEIGHT && px >= 0 && px < TetrisGame.WIDTH) {
+                drawTetrisCell(context, bx + px * cell, by + py * cell, cell, tetris.color);
+            }
+        }
+
+        context.drawCenteredTextWithShadow(textRenderer,
+                tetris.gameOver ? "GAME OVER — press R" : "Score: " + tetris.score,
+                screenX + screenW / 2, by + boardH + 10, 0xFFFFFFFF);
+    }
+
+    private void drawNotes(DrawContext context) {
+        context.drawTextWithShadow(textRenderer, "Notes",
+                screenX + 12, screenY + 72, 0xFFFFFFFF);
+        context.drawTextWithShadow(textRenderer, "Your note is kept while this screen is open.",
+                screenX + 12, screenY + 93, 0xFF9BAFC9);
+    }
+
+    private void drawCalendar(DrawContext context) {
+        java.time.LocalDate now = java.time.LocalDate.now();
+        context.drawCenteredTextWithShadow(textRenderer,
+                now.getMonth().toString() + " " + now.getYear(),
+                screenX + screenW / 2, screenY + 85, 0xFFFFFFFF);
+        String[] days = {"S", "M", "T", "W", "T", "F", "S"};
+        for (int i = 0; i < days.length; i++) {
+            context.drawCenteredTextWithShadow(textRenderer, days[i],
+                    screenX + 21 + i * ((screenW - 42) / 6), screenY + 119, 0xFF9DB3CF);
+        }
+        java.time.LocalDate first = now.withDayOfMonth(1);
+        int offset = first.getDayOfWeek().getValue() % 7;
+        int total = now.lengthOfMonth();
+        for (int day = 1; day <= total; day++) {
+            int index = offset + day - 1;
+            int col = index % 7;
+            int row = index / 7;
+            int x = screenX + 11 + col * ((screenW - 32) / 7);
+            int y = screenY + 145 + row * 31;
+            if (day == now.getDayOfMonth()) {
+                context.fill(x - 5, y - 3, x + 19, y + 19, 0xFF297AC8);
+            }
+            context.drawCenteredTextWithShadow(textRenderer, String.valueOf(day),
+                    x + 7, y + 3, 0xFFFFFFFF);
+        }
+    }
+
+    private void drawGram(DrawContext context) {
+        context.drawTextWithShadow(textRenderer, "Gram • Social feed",
+                screenX + 12, screenY + 72, 0xFFFFFFFF);
+        String[] posts = {
+                "Minecraft sunsets are unreal.",
+                "New build coming soon!",
+                "Anyone online for a survival world?",
+                "Share your screenshots in chat."
+        };
+        int y = screenY + 104;
+        for (String post : posts) {
+            context.fill(screenX + 10, y, screenX + screenW - 10, y + 54, 0xFF1B2A40);
+            context.drawTextWithShadow(textRenderer, "Player post",
+                    screenX + 18, y + 8, 0xFF73B8FF);
+            context.drawTextWithShadow(textRenderer, trim(post, 30),
+                    screenX + 18, y + 27, 0xFFFFFFFF);
+            y += 62;
+        }
+    }
+
+    private void drawPill(DrawContext context, String text, int x, int y,
+                          int w, int h, int color) {
+        context.fill(x, y, x + w, y + h, color);
+        context.drawCenteredTextWithShadow(textRenderer, text,
+                x + w / 2, y + (h - 8) / 2, 0xFFFFFFFF);
+    }
+
+    private void drawTetrisCell(DrawContext context, int x, int y, int size, int color) {
+        context.fill(x + 1, y + 1, x + size - 1, y + size - 1, color);
+        context.fill(x + 2, y + 2, x + size - 2, y + 3, 0x55FFFFFF);
+    }
+
+    private String pageTitle() {
+        return switch (page) {
+            case "messages" -> "Messages";
+            case "contacts" -> "Contacts";
+            case "calls", "active_call" -> "Calls";
+            case "chat" -> "Message";
+            case "gallery" -> "Gallery";
+            case "camera" -> "Camera";
+            case "music" -> "Music";
+            case "settings" -> "Settings";
+            case "cases" -> "Cases";
+            case "games" -> "Games";
+            case "notes" -> "Notes";
+            case "calendar" -> "Calendar";
+            case "gram" -> "Gram";
+            default -> "Phone";
+        };
+    }
+
+    private String worldLabel() {
+        if (client.world == null) return "Offline";
+        return client.isInSingleplayer() ? "Singleplayer" : "Multiplayer";
+    }
+
+    private List<String> onlinePlayers() {
+        if (client.getNetworkHandler() == null) return List.of();
+        return client.getNetworkHandler().getPlayerList().stream()
+                .map(PlayerListEntry::getProfile)
+                .map(profile -> profile.getName())
+                .filter(name -> client.player == null || !name.equalsIgnoreCase(
+                        client.player.getGameProfile().getName()))
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .toList();
+    }
+
+    private static String trim(String text, int max) {
+        return text.length() <= max ? text : text.substring(0, Math.max(0, max - 1)) + "…";
+    }
+
+    private void sendMessage() {
+        if (composer == null || targetPlayer == null || client.getNetworkHandler() == null) return;
+        String message = composer.getText().trim();
+        if (message.isEmpty()) return;
+
+        client.getNetworkHandler().sendChatCommand("msg " + targetPlayer + " " + message);
+        MESSAGE_HISTORY.computeIfAbsent(targetPlayer, ignored -> new ArrayList<>())
+                .add("You: " + message);
+        composer.setText("");
+    }
+
+    private void captureScreenshot() {
+        if (client == null) return;
+        ScreenshotRecorder.saveScreenshot(client.runDirectory,
+                client.getFramebuffer(), message -> {
+                    if (client.player != null) {
+                        client.player.sendMessage(Text.literal("Saved phone photo in screenshots/"), false);
+                    }
+                });
+    }
+
+    private void navigate(String nextPage) {
+        client.setScreen(new PhoneScreen(nextPage, null));
+    }
+
+    private void openChat(String playerName) {
+        client.setScreen(new PhoneScreen("chat", playerName));
+    }
+
+    @Override
+    public boolean mouseClicked(Click click, boolean doubled) {
+        if (super.mouseClicked(click, doubled)) return true;
+
+        int mx = (int) click.x();
+        int my = (int) click.y();
+        if (click.button() != 0) return false;
+
+        if ("lock".equals(page)) {
+            navigate("home");
+            return true;
+        }
+
+        // Back button.
+        if (!"home".equals(page)
+                && mx >= screenX + 5 && mx <= screenX + 66
+                && my >= screenY + 27 && my <= screenY + 58) {
+            if ("chat".equals(page)) navigate("messages");
+            else if ("active_call".equals(page)) navigate("calls");
+            else navigate("home");
+            return true;
+        }
+
+        // Home indicator.
+        if (my >= screenY + screenH - 17
+                && mx >= screenX + screenW / 2 - 36
+                && mx <= screenX + screenW / 2 + 36) {
+            navigate("home");
+            return true;
+        }
+
+        if ("home".equals(page)) {
+            int tileW = (screenW - 26) / 3;
+            int tileH = 65;
+            int startX = screenX + 8;
+            int startY = screenY + 110;
+            if (my >= startY && my < startY + tileH * 4) {
+                int col = (mx - startX) / tileW;
+                int row = (my - startY) / tileH;
+                int index = row * 3 + col;
+                if (col >= 0 && col < 3 && row >= 0 && row < 4 && index < APPS.length) {
+                    navigate(APPS[index].toLowerCase());
+                    return true;
+                }
+            }
+            int dockY = screenY + screenH - 47;
+            if (my >= dockY && my <= dockY + 28) {
+                if (mx < screenX + screenW / 3) navigate("calls");
+                else if (mx < screenX + screenW * 2 / 3) navigate("messages");
+                else navigate("camera");
+                return true;
+            }
+        }
+
+        if ("messages".equals(page) || "contacts".equals(page) || "calls".equals(page)) {
+            List<String> names = onlinePlayers();
+            int rowY = screenY + 97;
+            int index = (my - rowY) / 34;
+            if (index >= 0 && index < Math.min(8, names.size())
+                    && my >= rowY && mx >= screenX + 8 && mx <= screenX + screenW - 8) {
+                String name = names.get(index);
+                if ("calls".equals(page)) {
+                    client.setScreen(new PhoneScreen("active_call", name));
+                } else {
+                    openChat(name);
+                }
+                return true;
+            }
+        }
+
+        if ("chat".equals(page)
+                && mx >= screenX + screenW - 60
+                && my >= screenY + screenH - 50
+                && my <= screenY + screenH - 18) {
+            sendMessage();
+            return true;
+        }
+
+        if ("active_call".equals(page)
+                && my >= screenY + screenH - 70 && my <= screenY + screenH - 30) {
+            navigate("calls");
+            return true;
+        }
+
+        if ("camera".equals(page)
+                && my >= screenY + screenH - 82 && my <= screenY + screenH - 45) {
+            captureScreenshot();
+            return true;
+        }
+
+        if ("music".equals(page)
+                && my >= screenY + 210 && my <= screenY + 260) {
+            musicPlaying = !musicPlaying;
+            return true;
+        }
+
+        if ("settings".equals(page)) {
+            if (my >= screenY + 105 && my <= screenY + 150) {
+                selectedWallpaper = (selectedWallpaper + 1) % WALLPAPERS.length;
+                return true;
+            }
+            if (my >= screenY + 152 && my <= screenY + 194) {
+                selectedCase = (selectedCase + 1) % CASE_COLORS.length;
+                return true;
+            }
+        }
+
+        if ("cases".equals(page)) {
+            for (int i = 0; i < CASE_COLORS.length; i++) {
+                int col = i % 2;
+                int row = i / 2;
+                int x = screenX + 15 + col * (screenW / 2);
+                int y = screenY + 112 + row * 77;
+                if (mx >= x && mx <= x + 76 && my >= y && my <= y + 62) {
+                    selectedCase = i;
+                    return true;
+                }
+            }
+        }
+
+        if ("games".equals(page)) {
+            int mid = screenX + screenW / 2;
+            if (mx < mid) tetris.move(-1, 0);
+            else tetris.move(1, 0);
+            return true;
+        }
+
+        return false;
+    }
+
+    @Override
+    public boolean keyPressed(KeyInput input) {
+        int key = input.key();
+        if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if ("home".equals(page) || "lock".equals(page)) {
+                close();
+            } else if ("chat".equals(page)) {
+                navigate("messages");
+            } else if ("active_call".equals(page)) {
+                navigate("calls");
+            } else {
+                navigate("home");
+            }
+            return true;
+        }
+
+        if ("chat".equals(page) && key == GLFW.GLFW_KEY_ENTER) {
+            sendMessage();
+            return true;
+        }
+
+        if ("games".equals(page) && tetris != null) {
+            if (key == GLFW.GLFW_KEY_LEFT) tetris.move(-1, 0);
+            else if (key == GLFW.GLFW_KEY_RIGHT) tetris.move(1, 0);
+            else if (key == GLFW.GLFW_KEY_DOWN) tetris.move(0, 1);
+            else if (key == GLFW.GLFW_KEY_SPACE) tetris.rotate();
+            else if (key == GLFW.GLFW_KEY_R) tetris.reset();
+            else return super.keyPressed(input);
+            return true;
+        }
+
+        return super.keyPressed(input);
+    }
+
+    @Override
+    public boolean shouldPause() {
+        return false;
+    }
+
+    private static final class TetrisGame {
+        private static final int WIDTH = 10;
+        private static final int HEIGHT = 16;
+
+        private static final int[][][] PIECES = {
+                {{0, 1}, {1, 1}, {2, 1}, {3, 1}},
+                {{1, 0}, {2, 0}, {1, 1}, {2, 1}},
+                {{1, 0}, {0, 1}, {1, 1}, {2, 1}},
+                {{0, 0}, {0, 1}, {1, 1}, {2, 1}},
+                {{2, 0}, {0, 1}, {1, 1}, {2, 1}},
+                {{1, 0}, {2, 0}, {0, 1}, {1, 1}},
+                {{0, 0}, {1, 0}, {1, 1}, {2, 1}}
+        };
+
+        private final int[][] board = new int[HEIGHT][WIDTH];
+        private int[][] active;
+        private int x;
+        private int y;
+        private int color;
+        private int score;
+        private int ticks;
+        private boolean gameOver;
+
+        private TetrisGame() {
+            reset();
+        }
+
+        private void reset() {
+            for (int row = 0; row < HEIGHT; row++) {
+                java.util.Arrays.fill(board[row], 0);
+            }
+            score = 0;
+            ticks = 0;
+            gameOver = false;
+            spawn();
+        }
+
+        private void spawn() {
+            int[][] piece = PIECES[ThreadLocalRandom.current().nextInt(PIECES.length)];
+            active = new int[piece.length][2];
+            for (int i = 0; i < piece.length; i++) {
+                active[i] = piece[i].clone();
+            }
+            x = 3;
+            y = 0;
+            color = 0xFF000000 | ThreadLocalRandom.current().nextInt(0xFFFFFF);
+            if (collides(x, y, active)) {
+                gameOver = true;
+            }
+        }
+
+        private void tick() {
+            if (gameOver) return;
+            ticks++;
+            if (ticks % 16 == 0 && !move(0, 1)) {
+                lockPiece();
+            }
+        }
+
+        private boolean move(int dx, int dy) {
+            if (gameOver || collides(x + dx, y + dy, active)) return false;
+            x += dx;
+            y += dy;
+            return true;
+        }
+
+        private void rotate() {
+            if (gameOver) return;
+            int[][] rotated = new int[active.length][2];
+            for (int i = 0; i < active.length; i++) {
+                rotated[i][0] = 3 - active[i][1];
+                rotated[i][1] = active[i][0];
+            }
+            if (!collides(x, y, rotated)) active = rotated;
+        }
+
+        private boolean collides(int testX, int testY, int[][] piece) {
+            for (int[] part : piece) {
+                int px = testX + part[0];
+                int py = testY + part[1];
+                if (px < 0 || px >= WIDTH || py >= HEIGHT) return true;
+                if (py >= 0 && board[py][px] != 0) return true;
+            }
+            return false;
+        }
+
+        private void lockPiece() {
+            for (int[] part : active) {
+                int px = x + part[0];
+                int py = y + part[1];
+                if (py < 0) {
+                    gameOver = true;
+                    return;
+                }
+                if (py < HEIGHT && px >= 0 && px < WIDTH) {
+                    board[py][px] = color;
+                }
+            }
+            clearRows();
+            spawn();
+        }
+
+        private void clearRows() {
+            int cleared = 0;
+            for (int row = HEIGHT - 1; row >= 0; row--) {
+                boolean full = true;
+                for (int col = 0; col < WIDTH; col++) {
+                    if (board[row][col] == 0) {
+                        full = false;
+                        break;
+                    }
+                }
+                if (full) {
+                    for (int y = row; y > 0; y--) {
+                        System.arraycopy(board[y - 1], 0, board[y], 0, WIDTH);
+                    }
+                    java.util.Arrays.fill(board[0], 0);
+                    cleared++;
+                    row++;
+                }
+            }
+            score += cleared * 100;
+        }
+    }
+}
