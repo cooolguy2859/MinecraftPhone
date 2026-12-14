@@ -582,35 +582,41 @@ public final class PhoneScreen extends Screen {
 
     private void drawActiveCall(DrawContext context) {
         context.drawCenteredTextWithShadow(textRenderer,
-                "FACETIME / VOICE CALL",
+                "voice".equals(selectedCallMode) ? "VOICE CALL" : "FACETIME",
                 screenX + screenW / 2, screenY + 68, 0xFFFFFFFF);
         context.drawCenteredTextWithShadow(textRenderer,
                 activeCallRoom == null ? "Private call room" : "Room: " + trim(activeCallRoom, 25),
                 screenX + screenW / 2, screenY + 86, 0xFF9DB8D8);
         String mediaStatus = "Mic " + (callMicAllowed ? "ON" : "OFF")
-                + "  •  Camera " + (callCameraAllowed ? "ON" : "OFF");
+                + "  •  Camera " + (callCameraAllowed && "facetime".equals(selectedCallMode) ? "ON" : "OFF");
         context.drawCenteredTextWithShadow(textRenderer, mediaStatus,
                 screenX + screenW / 2, screenY + 100, 0xFF8FA5C1);
+
         BrowserManager.BrowserSession session = BrowserManager.getSession("call");
         int x = screenX + 8;
         int y = screenY + 117;
         int w = screenW - 16;
         int h = screenH - 187;
-        if (session != null) {
-            session.uploadTexture(client);
-            if (session.texture().hasTexture()) {
-                context.drawTexture(RenderPipelines.GUI_TEXTURED, session.texture().id(),
-                        x, y, 0.0F, 0.0F, w, h,
-                        session.texture().width(), session.texture().height());
+        context.enableScissor(x, y, x + w, y + h);
+        try {
+            if (session != null) {
+                session.uploadTexture(client);
+                if (session.texture().hasTexture()) {
+                    context.drawTexture(RenderPipelines.GUI_TEXTURED, session.texture().id(),
+                            x, y, 0.0F, 0.0F, w, h,
+                            session.texture().width(), session.texture().height());
+                } else {
+                    context.fill(x, y, x + w, y + h, 0xFF17263B);
+                    context.drawCenteredTextWithShadow(textRenderer, "Connecting to private call...",
+                            x + w / 2, y + h / 2, 0xFFFFFFFF);
+                }
             } else {
                 context.fill(x, y, x + w, y + h, 0xFF17263B);
-                context.drawCenteredTextWithShadow(textRenderer, "Connecting to live call...",
+                context.drawCenteredTextWithShadow(textRenderer, BrowserManager.getStatus(),
                         x + w / 2, y + h / 2, 0xFFFFFFFF);
             }
-        } else {
-            context.fill(x, y, x + w, y + h, 0xFF17263B);
-            context.drawCenteredTextWithShadow(textRenderer, BrowserManager.getStatus(),
-                    x + w / 2, y + h / 2, 0xFFFFFFFF);
+        } finally {
+            context.disableScissor();
         }
         drawPill(context, "End Call", screenX + 52, screenY + screenH - 57,
                 screenW - 104, 30, 0xFFDA3D54);
@@ -1148,7 +1154,7 @@ public final class PhoneScreen extends Screen {
                 if (!selectedCallPlayers.isEmpty()) {
                     activeCallRoom = "MinecraftPhone-" + java.util.UUID.randomUUID().toString().replace("-", "");
                     BrowserManager.setCallPermissions(callMicAllowed, callCameraAllowed);
-                    BrowserManager.startCall(activeCallRoom);
+                    BrowserManager.startCall(activeCallRoom, selectedCallMode);
                     String roomMessage = "MinecraftPhone call room: " + activeCallRoom
                             + ". Open Phone > Calls > Join Room and enter this code.";
                     if (client.getNetworkHandler() != null) {
@@ -1197,7 +1203,7 @@ public final class PhoneScreen extends Screen {
                 if (!room.isEmpty()) {
                     activeCallRoom = room;
                     BrowserManager.setCallPermissions(callMicAllowed, callCameraAllowed);
-                    BrowserManager.startCall(activeCallRoom);
+                    BrowserManager.startCall(activeCallRoom, selectedCallMode);
                     client.setScreen(new PhoneScreen("active_call", "Joined room"));
                 } else if (client.player != null) {
                     client.player.sendMessage(Text.literal("Enter a call room code first."), true);
