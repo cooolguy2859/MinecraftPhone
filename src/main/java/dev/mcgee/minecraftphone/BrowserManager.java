@@ -6,6 +6,7 @@ import net.minecraft.client.MinecraftClient;
 import org.cef.CefApp;
 import org.cef.CefClient;
 import org.cef.CefSettings;
+import org.cef.handler.CefPermissionHandler;
 import org.cef.browser.PhoneHeadlessBrowser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,6 +44,9 @@ public final class BrowserManager {
     private static volatile String status = "Browser engine has not started";
     private static volatile int progress = -1;
     private static File gameDirectory;
+    private static volatile boolean callMicAllowed;
+    private static volatile boolean callCameraAllowed;
+    private static volatile String callRoom;
 
     private BrowserManager() {
     }
@@ -58,6 +62,21 @@ public final class BrowserManager {
             session.browser().setWindowVisibility(true);
             session.browser().setFocus(true);
         }
+    }
+
+    public static synchronized String startCall(String room) {
+        callRoom = room;
+        callMicAllowed = false;
+        callCameraAllowed = false;
+        REQUESTED.add("call");
+        ensureStarted();
+        createRequestedSessions();
+        return "https://meet.jit.si/" + room;
+    }
+
+    public static void setCallPermissions(boolean microphone, boolean camera) {
+        callMicAllowed = microphone;
+        callCameraAllowed = camera;
     }
 
     public static BrowserSession getSession(String app) {
@@ -167,7 +186,7 @@ public final class BrowserManager {
     }
 
     private static boolean isSupportedApp(String app) {
-        return "tiktok".equals(app) || "youtube".equals(app);
+        return "tiktok".equals(app) || "youtube".equals(app) || "call".equals(app);
     }
 
     private static synchronized void ensureStarted() {
@@ -214,6 +233,27 @@ public final class BrowserManager {
                 status = "Starting browser engine";
                 CefApp app = builder.build();
                 CefClient client = app.createClient();
+                client.addPermissionHandler(new CefPermissionHandler() {
+                    @Override
+                    public boolean onRequestMediaAccessPermission(
+                            org.cef.browser.CefBrowser browser,
+                            org.cef.browser.CefFrame frame,
+                            String requestingUrl,
+                            int requestedPermissions,
+                            org.cef.callback.CefMediaAccessCallback callback) {
+                        if (requestingUrl == null || !requestingUrl.startsWith("https://meet.jit.si/")) {
+                            callback.cancel();
+                            return true;
+                        }
+                        int allowed = 0;
+                        if (callMicAllowed) allowed |= 1;
+                        if (callCameraAllowed) allowed |= 2;
+                        int granted = requestedPermissions & allowed;
+                        if (granted == requestedPermissions && granted != 0) callback.continue_(granted);
+                        else callback.cancel();
+                        return true;
+                    }
+                });
                 cefApp = app;
                 cefClient = client;
                 progress = 100;
@@ -236,9 +276,10 @@ public final class BrowserManager {
 
         for (String app : REQUESTED) {
             if (!isSupportedApp(app) || SESSIONS.containsKey(app)) continue;
-            String url = "tiktok".equals(app)
-                    ? "https://www.tiktok.com/foryou"
-                    : "https://www.youtube.com/";
+            String url = "tiktok".equals(app) ? "https://www.tiktok.com/foryou"
+                    : "youtube".equals(app) ? "https://www.youtube.com/"
+                    : "https://meet.jit.si/" + (callRoom == null ? "MinecraftPhoneCall" : callRoom)
+                    + "#config.prejoinConfig.enabled=true&config.startWithAudioMuted=true&config.startWithVideoMuted=true";
             BROWSER_THREAD.execute(() -> {
                 if (SESSIONS.containsKey(app)) return;
                 try {
