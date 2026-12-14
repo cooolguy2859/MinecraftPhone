@@ -5,6 +5,7 @@ import org.cef.CefClient;
 import org.cef.handler.CefScreenInfo;
 
 import java.awt.Component;
+import java.awt.EventQueue;
 import java.awt.Rectangle;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
@@ -122,61 +123,106 @@ public final class PhoneHeadlessBrowser extends CefBrowserOsr {
         return getUIComponent();
     }
 
+    /**
+     * JCEF's OSR component installs AWT listeners which forward events into
+     * Chromium. Dispatch through those listeners on the AWT event thread instead
+     * of calling the protected JNI send methods from Minecraft's render thread.
+     */
+    private void dispatchOnAwtThread(Runnable action) {
+        if (EventQueue.isDispatchThread()) {
+            action.run();
+        } else {
+            EventQueue.invokeLater(action);
+        }
+    }
+
+    private void dispatchMouseEvent(int id, int x, int y, int modifiers,
+                                    int clickCount, int button) {
+        Component source = eventSource();
+        if (source == null) return;
+
+        dispatchOnAwtThread(() -> {
+            MouseEvent event = new MouseEvent(source, id, System.currentTimeMillis(),
+                    modifiers, x, y, clickCount, false, button);
+            source.dispatchEvent(event);
+        });
+    }
+
     public void moveMouse(int x, int y) {
-        long now = System.currentTimeMillis();
-        sendMouseEvent(new MouseEvent(eventSource(), MouseEvent.MOUSE_MOVED,
-                now, 0, x, y, 0, false));
+        dispatchMouseEvent(MouseEvent.MOUSE_MOVED, x, y, 0, 0, MouseEvent.NOBUTTON);
     }
 
     public void pressMouse(int x, int y, int button) {
-        long now = System.currentTimeMillis();
         int awtButton = toAwtButton(button);
-        int mask = toButtonMask(button);
-        sendMouseEvent(new MouseEvent(eventSource(), MouseEvent.MOUSE_PRESSED,
-                now, mask, x, y, 1, false, awtButton));
+        dispatchMouseEvent(MouseEvent.MOUSE_PRESSED, x, y,
+                toButtonMask(button), 1, awtButton);
     }
 
     public void releaseMouse(int x, int y, int button) {
-        long now = System.currentTimeMillis();
-        sendMouseEvent(new MouseEvent(eventSource(), MouseEvent.MOUSE_RELEASED,
-                now, 0, x, y, 1, false, toAwtButton(button)));
+        Component source = eventSource();
+        if (source == null) return;
+
+        int awtButton = toAwtButton(button);
+        dispatchOnAwtThread(() -> {
+            long now = System.currentTimeMillis();
+            source.dispatchEvent(new MouseEvent(source, MouseEvent.MOUSE_RELEASED,
+                    now, 0, x, y, 1, false, awtButton));
+            // Synthetic AWT press/release dispatch does not automatically emit
+            // MOUSE_CLICKED. JCEF's OSR listener expects the same sequence as a
+            // real click, so explicitly forward the clicked event as well.
+            source.dispatchEvent(new MouseEvent(source, MouseEvent.MOUSE_CLICKED,
+                    now, 0, x, y, 1, false, awtButton));
+        });
     }
 
     public void dragMouse(int x, int y, int button) {
-        long now = System.currentTimeMillis();
-        sendMouseEvent(new MouseEvent(eventSource(), MouseEvent.MOUSE_DRAGGED,
-                now, toButtonMask(button), x, y, 0, false));
+        dispatchMouseEvent(MouseEvent.MOUSE_DRAGGED, x, y,
+                toButtonMask(button), 0, MouseEvent.NOBUTTON);
     }
 
     public void scrollMouse(int x, int y, double amount) {
-        long now = System.currentTimeMillis();
-        int rotation = (int) Math.round(-amount * 3.0);
-        if (rotation == 0 && amount != 0.0) {
-            rotation = amount > 0.0 ? -1 : 1;
-        }
-        sendMouseWheelEvent(new MouseWheelEvent(eventSource(), MouseEvent.MOUSE_WHEEL,
-                now, 0, x, y, 0, false, MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, rotation));
+        Component source = eventSource();
+        if (source == null || amount == 0.0) return;
+
+        dispatchOnAwtThread(() -> {
+            int rotation = (int) Math.round(-amount * 3.0);
+            if (rotation == 0) rotation = amount > 0.0 ? -1 : 1;
+            MouseWheelEvent event = new MouseWheelEvent(source, MouseEvent.MOUSE_WHEEL,
+                    System.currentTimeMillis(), 0, x, y, 0, false,
+                    MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, rotation);
+            source.dispatchEvent(event);
+        });
     }
 
     public void pressKey(int awtKeyCode, int scanCode, char typedCharacter) {
         Component source = eventSource();
-        long now = System.currentTimeMillis();
-        sendKeyEvent(new KeyEvent(source, KeyEvent.KEY_PRESSED, now, 0,
-                awtKeyCode, KeyEvent.CHAR_UNDEFINED));
-        if (typedCharacter != KeyEvent.CHAR_UNDEFINED) {
-            sendKeyEvent(new KeyEvent(source, KeyEvent.KEY_TYPED, now, 0,
-                    KeyEvent.VK_UNDEFINED, typedCharacter));
-        }
-        sendKeyEvent(new KeyEvent(source, KeyEvent.KEY_RELEASED, now, 0,
-                awtKeyCode, KeyEvent.CHAR_UNDEFINED));
+        if (source == null) return;
+
+        dispatchOnAwtThread(() -> {
+            long now = System.currentTimeMillis();
+            source.dispatchEvent(new KeyEvent(source, KeyEvent.KEY_PRESSED, now, 0,
+                    awtKeyCode, KeyEvent.CHAR_UNDEFINED));
+            if (typedCharacter != KeyEvent.CHAR_UNDEFINED) {
+                source.dispatchEvent(new KeyEvent(source, KeyEvent.KEY_TYPED, now, 0,
+                        KeyEvent.VK_UNDEFINED, typedCharacter));
+            }
+            source.dispatchEvent(new KeyEvent(source, KeyEvent.KEY_RELEASED, now, 0,
+                    awtKeyCode, KeyEvent.CHAR_UNDEFINED));
+        });
     }
 
     public void typeCodePoint(int codePoint) {
         if (!Character.isValidCodePoint(codePoint)) return;
-        for (char value : Character.toChars(codePoint)) {
-            sendKeyEvent(new KeyEvent(eventSource(), KeyEvent.KEY_TYPED,
-                    System.currentTimeMillis(), 0, KeyEvent.VK_UNDEFINED, value));
-        }
+        Component source = eventSource();
+        if (source == null) return;
+
+        dispatchOnAwtThread(() -> {
+            long now = System.currentTimeMillis();
+            for (char value : Character.toChars(codePoint)) {
+                source.dispatchEvent(new KeyEvent(source, KeyEvent.KEY_TYPED, now, 0,
+                        KeyEvent.VK_UNDEFINED, value));
+            }
+        });
     }
 
     private static int toAwtButton(int button) {
