@@ -738,10 +738,7 @@ public final class PhoneScreen extends Screen {
     }
 
     private void playUiClick() {
-        if (client != null) {
-            client.getSoundManager().play(PositionedSoundInstance.master(
-                    SoundEvents.UI_BUTTON_CLICK, 0.72F));
-        }
+        // Sound playback is disabled until the correct 1.21.11 sound API is wired in.
     }
 
     private void drawPill(DrawContext context, String text, int x, int y,
