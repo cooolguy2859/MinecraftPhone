@@ -584,6 +584,9 @@ public final class PhoneScreen extends Screen {
         context.drawCenteredTextWithShadow(textRenderer,
                 "FACETIME / VOICE CALL",
                 screenX + screenW / 2, screenY + 68, 0xFFFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer,
+                activeCallRoom == null ? "Private call room" : "Room: " + trim(activeCallRoom, 27),
+                screenX + screenW / 2, screenY + 93, 0xFF9DB8D8);
         BrowserManager.BrowserSession session = BrowserManager.getSession("call");
         int x = screenX + 8;
         drawPill(context, callMicAllowed ? "Mic access: ON" : "Mic access: OFF",
@@ -1006,6 +1009,13 @@ public final class PhoneScreen extends Screen {
         client.setScreen(new PhoneScreen(nextPage, null));
     }
 
+    private void endCall() {
+        callMicAllowed = false;
+        callCameraAllowed = false;
+        BrowserManager.stopCall();
+        navigate("calls");
+    }
+
     private void openChat(String playerName) {
         client.setScreen(new PhoneScreen("chat", playerName));
     }
@@ -1037,7 +1047,7 @@ public final class PhoneScreen extends Screen {
                 && mx >= screenX + 5 && mx <= screenX + 66
                 && my >= screenY + 27 && my <= screenY + 58) {
             if ("chat".equals(page)) navigate("messages");
-            else if ("active_call".equals(page)) navigate("calls");
+            else if ("active_call".equals(page)) endCall();
             else navigate("home");
             return true;
         }
@@ -1196,10 +1206,7 @@ public final class PhoneScreen extends Screen {
 
         if ("active_call".equals(page)) {
             if (my >= screenY + screenH - 62 && my <= screenY + screenH - 25) {
-                callMicAllowed = false;
-                callCameraAllowed = false;
-                BrowserManager.stopCall();
-                navigate("calls");
+                endCall();
                 return true;
             }
             int bx = screenX + 8;
@@ -1370,7 +1377,7 @@ public final class PhoneScreen extends Screen {
             } else if ("chat".equals(page)) {
                 navigate("messages");
             } else if ("active_call".equals(page)) {
-                navigate("calls");
+                endCall();
             } else {
                 navigate("home");
             }
