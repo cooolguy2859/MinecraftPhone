@@ -1,10 +1,16 @@
 # Minecraft Phone
 
-An iPhone-inspired client-side smartphone interface for **Minecraft Java 1.21.11** using Fabric.
+An iPhone-inspired **client-side only** smartphone interface for **Minecraft Java 1.21.11** using Fabric.
 
-## Open the phone
+## Get and use the phone
 
-Press **P** in a world. The key can be rebound in **Options → Controls → Key Binds → Minecraft Phone**.
+- Type **`/phone`** to toggle the cosmetic phone on or off.
+- **`/phone on`** shows the phone in your offhand; **`/phone off`** hides it.
+- The phone is a visual offhand effect. It does **not** occupy an inventory slot, remove or replace the real offhand item, or change your inventory.
+- With the visual enabled and your main hand empty, **right-click** to open the phone.
+- Press **P** to open the phone interface at any time. The key can be rebound in **Options → Controls → Key Binds → Minecraft Phone**.
+
+The `/phone` command is registered by Fabric's client-command API and runs locally. No server mod, plugin, command, crafting recipe, or server permission is required. Only you see the cosmetic phone; other players are not sent a fake item.
 
 ## Apps and features
 
@@ -22,6 +28,10 @@ Press **P** in a world. The key can be rebound in **Options → Controls → Key
 - Music-player interface preview.
 - Notes text field, date calendar, and a local Gram-style demo feed.
 - Playable mini Tetris (arrow keys to move/drop, Space to rotate, R to restart).
+
+## Phone resource pack
+
+The phone model and purple screen texture are included in the mod automatically. The separate **MinecraftPhone Resource Pack** ZIP is also provided so you can customize or override the phone's appearance. It is made for Minecraft Java 1.21.11.
 
 ## Browser setup and limitations
 
