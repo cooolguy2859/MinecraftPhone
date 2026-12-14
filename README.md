@@ -4,11 +4,11 @@ An iPhone-inspired **client-side only** smartphone interface for **Minecraft Jav
 
 ## Get and use the phone
 
-- Type **`/phone`** to toggle the cosmetic phone on or off.
-- **`/phone on`** shows the phone in your offhand; **`/phone off`** hides it.
-- The phone is a visual offhand effect. It does **not** occupy an inventory slot, remove or replace the real offhand item, or change your inventory.
-- With the visual enabled and your main hand empty, **right-click** to open the phone.
-- Press **P** to open the phone interface at any time. The key can be rebound in **Options → Controls → Key Binds → Minecraft Phone**.
+- Type **`/phone`** to toggle the offhand phone visual on or off. The command does not give or remove an inventory item.
+- **`/phone on`** shows the phone over your offhand; **`/phone off`** hides it.
+- Your real offhand item stays equipped and usable. Its rendered appearance is covered by the phone while the visual is enabled; the inventory slot and item data are untouched.
+- Press **P** to open the phone interface. Press **H** to toggle the phone visual. Both keys can be rebound in **Options → Controls → Key Binds → Minecraft Phone**.
+- Opening the phone is keybind-only; right-click is not intercepted.
 
 The `/phone` command is registered by Fabric's client-command API and runs locally. No server mod, plugin, command, crafting recipe, or server permission is required. Only you see the cosmetic phone; other players are not sent a fake item.
 
@@ -21,7 +21,7 @@ The `/phone` command is registered by Fabric's client-command API and runs local
 - The ↻ button reloads the current page. The ↗ button opens that site in your normal browser if an embedded page does not work.
 - Online player contacts from the current server player list.
 - Messages sent with the server's standard `/msg` command.
-- A call-screen preview for selecting an online player.
+- Calls screen with **Voice Call** and **FaceTime** modes, player selection, and a group layout for up to three people total (you plus two other players).
 - Camera button that saves a Minecraft screenshot into the normal `.minecraft/screenshots` folder.
 - Gallery list showing recent screenshot file names.
 - Changeable phone cases and wallpapers.
@@ -39,7 +39,7 @@ The first time TikTok or YouTube opens, the mod downloads the platform-specific 
 
 The sites control their own feeds, login prompts, verification steps, and availability. Some services may restrict sign-in or playback in embedded browsers; use the ↗ button to switch to your regular browser in that case. TikTok may show logged-out content differently from a signed-in feed. The browser profile is local to this Minecraft installation.
 
-This is still a client-side phone interface, not a full mobile operating system. Messages are sent through the current server's `/msg` command; replies are shown by the server's normal chat UI. The call screen is a visual preview only: live voice/video requires a compatible voice service and server integration. The music page is an interface preview and does not stream music. The gallery lists screenshot files but does not yet render image thumbnails. Gram and marketplace are local UI previews, not a shared social network or trading backend.
+This is still a client-side phone interface, not a full mobile operating system. Messages are sent through the current server's `/msg` command; replies are shown by the server's normal chat UI. The call screens are currently interface previews only: they do not transmit live voice, webcam video, or another player's F5/game camera. A client-only mod cannot relay another player's view on its own; real calls need an external peer-to-peer/signaling and media service. No server plugin is included. The music page is an interface preview and does not stream music. The gallery lists screenshot files but does not yet render image thumbnails. Gram and marketplace are local UI previews, not a shared social network or trading backend.
 
 ## Build
 
