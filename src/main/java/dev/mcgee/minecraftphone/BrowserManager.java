@@ -339,10 +339,10 @@ public final class BrowserManager {
                                       'html,body{width:100%!important;min-width:0!important;max-width:100vw!important;overflow-x:hidden!important}',
                                       '*,*::before,*::after{box-sizing:border-box!important}',
                                       'img,video,canvas,iframe{max-width:100%!important}',
-                                      '[role="dialog"],dialog{max-width:calc(100vw - 18px)!important;max-height:calc(100vh - 18px)!important;overflow:auto!important}',
-                                      'ytm-app,ytm-browse,ytm-watch,ytm-search,ytm-pivot-bar-renderer,ytm-single-column-browse-results-renderer,ytd-app,#page-manager,#content{width:100%!important;min-width:0!important;max-width:100vw!important}',
-                                      'tp-yt-paper-dialog,yt-dialog,ytd-popup-container,ytm-popup-container{width:calc(100vw - 20px)!important;max-width:calc(100vw - 20px)!important;min-width:0!important;margin-left:auto!important;margin-right:auto!important}',
-                                      '[class*="DivLoginContainer"],[class*="DivLoginModal"],[class*="DivModalContainer"],[class*="DivModalContent"],[data-e2e="modal"]{width:calc(100vw - 20px)!important;max-width:calc(100vw - 20px)!important;min-width:0!important;max-height:calc(100vh - 20px)!important;overflow:auto!important}',
+                                      '[role="dialog"],dialog,[aria-modal="true"]{width:calc(100vw - 18px)!important;max-width:calc(100vw - 18px)!important;min-width:0!important;max-height:calc(100vh - 18px)!important;overflow:auto!important;box-sizing:border-box!important}',
+                                      'ytm-app,ytm-browse,ytm-watch,ytm-search,ytm-pivot-bar-renderer,ytm-single-column-browse-results-renderer,ytm-item-section-renderer,ytm-message-renderer,ytd-app,#page-manager,#content{width:100%!important;min-width:0!important;max-width:100vw!important}',
+                                      'tp-yt-paper-dialog,yt-dialog,ytd-popup-container,ytm-popup-container,ytm-dialog{width:calc(100vw - 20px)!important;max-width:calc(100vw - 20px)!important;min-width:0!important;max-height:calc(100vh - 20px)!important;overflow:auto!important;margin-left:auto!important;margin-right:auto!important}',
+                                      '[class*="DivLoginContainer"],[class*="DivLoginModal"],[class*="DivModalContainer"],[class*="DivModalContent"],[class*="TUXModal"],[class*="LoginModal"],[class*="login-modal"],[data-e2e="modal"]{width:calc(100vw - 20px)!important;max-width:calc(100vw - 20px)!important;min-width:0!important;max-height:calc(100vh - 20px)!important;overflow:auto!important;box-sizing:border-box!important}',
                                       'video{object-fit:contain;max-height:100%!important}'
                                     ].join('');
                                     (document.head || root).appendChild(style);
