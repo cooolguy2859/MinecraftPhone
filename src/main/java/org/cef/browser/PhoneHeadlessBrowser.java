@@ -2,25 +2,34 @@ package org.cef.browser;
 
 import org.cef.CefBrowserSettings;
 import org.cef.CefClient;
+import org.cef.handler.CefScreenInfo;
 
 import java.awt.Component;
+import java.awt.Rectangle;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
-import java.awt.Rectangle;
 import java.nio.ByteBuffer;
 
 /**
- * Off-screen CEF browser used as the web surface in the Minecraft Phone.
- *
- * This class is intentionally in org.cef.browser so it can extend JCEF's
- * package-private OSR implementation and forward real input events.
+ * Windowless CEF browser surface used inside the Minecraft phone.
+ * The browser's CSS viewport is phone-sized; a 2x device scale keeps its
+ * rendered texture crisp while retaining mobile website breakpoints.
  */
 public final class PhoneHeadlessBrowser extends CefBrowserOsr {
+    private static final double DEVICE_SCALE_FACTOR = 2.0;
+
     private final int viewWidth;
     private final int viewHeight;
     private final FrameSink frameSink;
+    private final Object paintLock = new Object();
+
+    private Rectangle popupBounds = new Rectangle();
+    private boolean popupVisible;
+    private byte[] mainFrame;
+    private int mainFrameWidth;
+    private int mainFrameHeight;
 
     public PhoneHeadlessBrowser(CefClient client, String url, int width, int height, FrameSink sink) {
         super(client, url, false, CefRequestContext.getGlobalContext(), new CefBrowserSettings());
@@ -35,15 +44,77 @@ public final class PhoneHeadlessBrowser extends CefBrowserOsr {
     }
 
     @Override
+    public boolean getScreenInfo(CefBrowser browser, CefScreenInfo screenInfo) {
+        Rectangle bounds = new Rectangle(0, 0, viewWidth, viewHeight);
+        screenInfo.Set(DEVICE_SCALE_FACTOR, 24, 24, false, bounds, bounds);
+        return true;
+    }
+
+    @Override
+    public void onPopupShow(CefBrowser browser, boolean show) {
+        synchronized (paintLock) {
+            popupVisible = show;
+        }
+    }
+
+    @Override
+    public void onPopupSize(CefBrowser browser, Rectangle rect) {
+        synchronized (paintLock) {
+            popupBounds = rect == null ? new Rectangle() : new Rectangle(rect);
+        }
+    }
+
+    @Override
     public void onPaint(CefBrowser browser, boolean popup, Rectangle[] dirtyRects,
                         ByteBuffer buffer, int width, int height) {
-        if (!popup && frameSink != null && buffer != null && width > 0 && height > 0) {
-            ByteBuffer copy = buffer.duplicate();
-            copy.position(0);
-            byte[] pixels = new byte[width * height * 4];
-            int count = Math.min(copy.remaining(), pixels.length);
-            copy.get(pixels, 0, count);
-            frameSink.onFrame(pixels, width, height);
+        if (frameSink == null || buffer == null || width <= 0 || height <= 0) return;
+
+        ByteBuffer copy = buffer.duplicate();
+        copy.position(0);
+        byte[] pixels = new byte[width * height * 4];
+        int count = Math.min(copy.remaining(), pixels.length);
+        copy.get(pixels, 0, count);
+
+        synchronized (paintLock) {
+            if (!popup) {
+                mainFrame = pixels;
+                mainFrameWidth = width;
+                mainFrameHeight = height;
+                frameSink.onFrame(pixels.clone(), width, height);
+                return;
+            }
+
+            // OSR popups (select menus and browser-owned overlays) are painted
+            // separately by CEF. Composite them into the phone's main texture.
+            if (!popupVisible || mainFrame == null || mainFrameWidth <= 0 || mainFrameHeight <= 0) return;
+            byte[] composite = mainFrame.clone();
+            int scale = (int) Math.round(DEVICE_SCALE_FACTOR);
+            int left = popupBounds.x * scale;
+            int top = popupBounds.y * scale;
+
+            for (int py = 0; py < height; py++) {
+                int targetY = top + py;
+                if (targetY < 0 || targetY >= mainFrameHeight) continue;
+                for (int px = 0; px < width; px++) {
+                    int targetX = left + px;
+                    if (targetX < 0 || targetX >= mainFrameWidth) continue;
+
+                    int sourceOffset = (py * width + px) * 4;
+                    int targetOffset = (targetY * mainFrameWidth + targetX) * 4;
+                    int alpha = pixels[sourceOffset + 3] & 0xFF;
+                    if (alpha == 0) continue;
+                    int inverseAlpha = 255 - alpha;
+
+                    for (int channel = 0; channel < 3; channel++) {
+                        int foreground = pixels[sourceOffset + channel] & 0xFF;
+                        int background = composite[targetOffset + channel] & 0xFF;
+                        composite[targetOffset + channel] =
+                                (byte) ((foreground * alpha + background * inverseAlpha) / 255);
+                    }
+                    composite[targetOffset + 3] = (byte) 0xFF;
+                }
+            }
+            frameSink.onFrame(composite, mainFrameWidth, mainFrameHeight);
         }
     }
 
