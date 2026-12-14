@@ -540,9 +540,13 @@ public final class PhoneScreen extends Screen {
         drawPill(context, callMicAllowed ? "Mic access: ON" : "Mic access: OFF",
                 screenX + 14, screenY + 344, accessHalf, 25,
                 callMicAllowed ? 0xFF267B52 : 0xFF34445B);
-        drawPill(context, callCameraAllowed ? "Camera access: ON" : "Camera access: OFF",
+        String cameraAccessLabel = "voice".equals(selectedCallMode)
+                ? "Camera: VOICE OFF"
+                : callCameraAllowed ? "Camera access: ON" : "Camera access: OFF";
+        drawPill(context, cameraAccessLabel,
                 screenX + 20 + accessHalf, screenY + 344, accessHalf, 25,
-                callCameraAllowed ? 0xFF267B52 : 0xFF34445B);
+                callCameraAllowed && "facetime".equals(selectedCallMode)
+                        ? 0xFF267B52 : 0xFF34445B);
         drawPill(context, "Join Room", screenX + 14, screenY + 374,
                 screenW - 28, 26, 0xFF5B4693);
 
@@ -571,9 +575,11 @@ public final class PhoneScreen extends Screen {
         drawPill(context, callMicAllowed ? "Mic access: ON" : "Mic access: OFF",
                 screenX + 14, screenY + 203, half, 26,
                 callMicAllowed ? 0xFF267B52 : 0xFF34445B);
-        drawPill(context, callCameraAllowed ? "Camera access: ON" : "Camera access: OFF",
+        drawPill(context, "voice".equals(selectedCallMode) ? "Camera: VOICE OFF"
+                        : callCameraAllowed ? "Camera access: ON" : "Camera access: OFF",
                 screenX + 20 + half, screenY + 203, half, 26,
-                callCameraAllowed ? 0xFF267B52 : 0xFF34445B);
+                callCameraAllowed && "facetime".equals(selectedCallMode)
+                        ? 0xFF267B52 : 0xFF34445B);
 
         context.drawCenteredTextWithShadow(textRenderer,
                 "Microphone and camera are off unless you enable them.",
@@ -1128,6 +1134,11 @@ public final class PhoneScreen extends Screen {
                     selectedCallMode = "facetime";
                     return true;
                 }
+                if (mx >= screenX + 10 && mx <= screenX + 10 + half) {
+                    callCameraAllowed = false;
+                    selectedCallMode = "voice";
+                    return true;
+                }
             }
 
             int accessY = screenY + 344;
@@ -1138,7 +1149,9 @@ public final class PhoneScreen extends Screen {
                     return true;
                 }
                 if (mx >= screenX + 20 + accessHalf && mx <= screenX + screenW - 14) {
-                    callCameraAllowed = !callCameraAllowed;
+                    if ("facetime".equals(selectedCallMode)) {
+                        callCameraAllowed = !callCameraAllowed;
+                    }
                     return true;
                 }
             }
@@ -1191,7 +1204,9 @@ public final class PhoneScreen extends Screen {
                     return true;
                 }
                 if (mx >= screenX + 20 + accessHalf && mx <= screenX + screenW - 14) {
-                    callCameraAllowed = !callCameraAllowed;
+                    if ("facetime".equals(selectedCallMode)) {
+                        callCameraAllowed = !callCameraAllowed;
+                    }
                     return true;
                 }
             }
