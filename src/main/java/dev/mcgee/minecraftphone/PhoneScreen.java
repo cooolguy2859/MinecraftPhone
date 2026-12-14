@@ -198,6 +198,7 @@ public final class PhoneScreen extends Screen {
             case "camera" -> drawCamera(context);
             case "music" -> drawMusic(context);
             case "settings" -> drawSettings(context);
+            case "accounts" -> drawAccounts(context);
             case "cases" -> drawCases(context);
             case "games" -> drawGames(context);
             case "notes" -> drawNotes(context);
@@ -506,12 +507,44 @@ public final class PhoneScreen extends Screen {
                 screenW - 28, 31, 0xFF315B92);
         drawPill(context, "Change phone case", screenX + 14, screenY + 158,
                 screenW - 28, 31, 0xFF315B92);
+        drawPill(context, "Manage Accounts", screenX + 14, screenY + 201,
+                screenW - 28, 31, 0xFF267B65);
         context.drawTextWithShadow(textRenderer, "Wallpaper " + (selectedWallpaper + 1),
-                screenX + 18, screenY + 205, 0xFFB8C7D9);
+                screenX + 18, screenY + 245, 0xFFB8C7D9);
         context.drawTextWithShadow(textRenderer, "Case " + (selectedCase + 1),
-                screenX + 18, screenY + 224, 0xFFB8C7D9);
+                screenX + 18, screenY + 264, 0xFFB8C7D9);
         context.drawTextWithShadow(textRenderer, "Open phone: P",
-                screenX + 18, screenY + 270, 0xFFB8C7D9);
+                screenX + 18, screenY + 285, 0xFFB8C7D9);
+    }
+
+    private void drawAccounts(DrawContext context) {
+        context.drawTextWithShadow(textRenderer, "Your connected services",
+                screenX + 12, screenY + 72, 0xFFFFFFFF);
+        context.fill(screenX + 10, screenY + 91, screenX + screenW - 10,
+                screenY + 145, 0xFF1C2B40);
+        context.drawTextWithShadow(textRenderer, "YouTube", screenX + 20,
+                screenY + 101, 0xFFFFFFFF);
+        context.drawTextWithShadow(textRenderer, "Sign in or manage your Google account",
+                screenX + 20, screenY + 119, 0xFFB9C5D8);
+        drawPill(context, "Open YouTube", screenX + 14, screenY + 151,
+                screenW - 28, 29, 0xFFB52D2D);
+        context.fill(screenX + 10, screenY + 190, screenX + screenW - 10,
+                screenY + 244, 0xFF1C2B40);
+        context.drawTextWithShadow(textRenderer, "TikTok", screenX + 20,
+                screenY + 200, 0xFFFFFFFF);
+        context.drawTextWithShadow(textRenderer, "Sign in or manage your TikTok account",
+                screenX + 20, screenY + 218, 0xFFB9C5D8);
+        drawPill(context, "Open TikTok", screenX + 14, screenY + 250,
+                screenW - 28, 29, 0xFF252525);
+        context.drawCenteredTextWithShadow(textRenderer,
+                "Sign in on each official website.", screenX + screenW / 2,
+                screenY + 293, 0xFFB9C5D8);
+        context.drawCenteredTextWithShadow(textRenderer,
+                "Sessions are saved on this computer.", screenX + screenW / 2,
+                screenY + 308, 0xFF91A4BE);
+        context.drawCenteredTextWithShadow(textRenderer,
+                "Sign out from the app profile menu.", screenX + screenW / 2,
+                screenY + 323, 0xFF91A4BE);
     }
 
     private void drawCases(DrawContext context) {
@@ -734,6 +767,7 @@ public final class PhoneScreen extends Screen {
             case "camera" -> "Camera";
             case "music" -> "Music";
             case "settings" -> "Settings";
+            case "accounts" -> "Manage Accounts";
             case "cases" -> "Cases";
             case "games" -> "Games";
             case "notes" -> "Notes";
@@ -979,7 +1013,22 @@ public final class PhoneScreen extends Screen {
             return true;
         }
 
+        if ("accounts".equals(page)) {
+            if (my >= screenY + 151 && my <= screenY + 181) {
+                navigate("youtube");
+                return true;
+            }
+            if (my >= screenY + 250 && my <= screenY + 280) {
+                navigate("tiktok");
+                return true;
+            }
+        }
+
         if ("settings".equals(page)) {
+            if (my >= screenY + 201 && my <= screenY + 232) {
+                navigate("accounts");
+                return true;
+            }
             if (my >= screenY + 105 && my <= screenY + 150) {
                 selectedWallpaper = (selectedWallpaper + 1) % WALLPAPERS.length;
                 return true;
