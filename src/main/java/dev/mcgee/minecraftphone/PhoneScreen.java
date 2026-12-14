@@ -418,7 +418,7 @@ public final class PhoneScreen extends Screen {
             if (session.texture().hasTexture()) {
                 context.drawTexture(RenderPipelines.GUI_TEXTURED, session.texture().id(),
                         x, y, 0.0F, 0.0F, w, h,
-                        BrowserManager.VIEW_WIDTH, BrowserManager.VIEW_HEIGHT);
+                        texture.width(), texture.height());
             } else {
                 context.fill(x, y, x + w, y + h, 0xFF17263B);
                 context.drawCenteredTextWithShadow(textRenderer, "Connecting to live call...",
