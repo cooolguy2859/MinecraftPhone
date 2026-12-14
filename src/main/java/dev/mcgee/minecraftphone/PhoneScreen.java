@@ -527,8 +527,13 @@ public final class PhoneScreen extends Screen {
                 screenX + 14, screenY + 245, screenW - 28, 29, 0xFF315B92);
         drawPill(context, "Clock: " + PhoneClockSettings.formatLabel(),
                 screenX + 14, screenY + 285, screenW - 28, 29, 0xFF315B92);
-        context.drawTextWithShadow(textRenderer, "Phone opens with P",
-                screenX + 18, screenY + 328, 0xFFB8C7D9);
+        int half = (screenW - 34) / 2;
+        drawPill(context, "Time -1h", screenX + 14, screenY + 328,
+                half, 26, 0xFF315B92);
+        drawPill(context, "Time +1h", screenX + 20 + half, screenY + 328,
+                half, 26, 0xFF315B92);
+        drawPill(context, "Offset: " + PhoneClockSettings.offsetLabel(),
+                screenX + 14, screenY + 363, screenW - 28, 26, 0xFF26364B);
     }
 
     private void drawAccounts(DrawContext context) {
@@ -1048,6 +1053,19 @@ public final class PhoneScreen extends Screen {
             }
             if (my >= screenY + 285 && my <= screenY + 316) {
                 PhoneClockSettings.toggleFormat();
+                return true;
+            }
+            if (my >= screenY + 328 && my <= screenY + 354) {
+                int half = (screenW - 34) / 2;
+                if (mx < screenX + 17 + half) {
+                    PhoneClockSettings.adjustMinutes(-60);
+                } else {
+                    PhoneClockSettings.adjustMinutes(60);
+                }
+                return true;
+            }
+            if (my >= screenY + 363 && my <= screenY + 390) {
+                PhoneClockSettings.resetOffset();
                 return true;
             }
         }
