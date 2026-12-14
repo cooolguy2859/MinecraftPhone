@@ -1,8 +1,6 @@
 package dev.mcgee.minecraftphone;
 
 import net.minecraft.client.util.InputUtil;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.world.World;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -10,29 +8,13 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
-import net.fabricmc.fabric.api.event.player.UseItemCallback;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.ActionResult;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
 public final class MinecraftPhoneClient implements ClientModInitializer {
-    private static ActionResult openPhoneOnUse(PlayerEntity player, World world) {
-        MinecraftClient game = MinecraftClient.getInstance();
-        if (world.isClient()
-                && game.player == player
-                && PhoneCosmetic.isEnabled()
-                && game.currentScreen == null) {
-            game.setScreen(new PhoneScreen());
-            return ActionResult.FAIL;
-        }
-        return ActionResult.PASS;
-    }
-
     private static KeyBinding openPhoneKey;
     private static KeyBinding togglePhoneVisualKey;
 
@@ -58,12 +40,7 @@ public final class MinecraftPhoneClient implements ClientModInitializer {
 
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> BrowserManager.shutdown());
 
-        // With the cosmetic phone enabled, right-click opens its UI in air,
-        // on blocks, and on entities. The callback consumes the use so the
-        // clicked item/block/entity does not also activate.
-        UseItemCallback.EVENT.register((player, world, hand) -> openPhoneOnUse(player, world));
-        UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> openPhoneOnUse(player, world));
-        UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> openPhoneOnUse(player, world));
+        // The phone UI is opened only with P; right-click remains normal Minecraft use.
 
         WorldRenderEvents.END_MAIN.register(context ->
                 PhoneCameraPreview.captureWorldFrame(MinecraftClient.getInstance()));
