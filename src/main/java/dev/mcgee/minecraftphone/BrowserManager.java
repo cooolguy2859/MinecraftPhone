@@ -411,19 +411,29 @@ public final class BrowserManager {
                                       ];
                                       const hideJitsiPromo = () => {
                                         document.querySelectorAll(promoSelectors.join(',')).forEach(node => node.remove());
-                                        document.querySelectorAll('[role="dialog"],[class*="Dialog"],[class*="dialog"],[class*="promo"],[class*="Promo"]').forEach(node => {
-                                          const content = (node.innerText || node.textContent || '').toLowerCase();
-                                          if (content.includes('365 integration')
-                                              || content.includes('install chrome extension')
-                                              || content.includes('install the extension')) {
-                                            node.style.setProperty('display', 'none', 'important');
-                                            node.style.setProperty('visibility', 'hidden', 'important');
-                                            node.style.setProperty('pointer-events', 'none', 'important');
+
+                                        // The extension upsell has changed its class names
+                                        // several times. Match its visible copy as a fallback
+                                        // and remove only the small matching modal/container.
+                                        document.querySelectorAll('body *').forEach(node => {
+                                          if (node.children.length > 8) return;
+                                          const content = (node.innerText || node.textContent || '')
+                                            .replace(/\\s+/g, ' ').trim().toLowerCase();
+                                          if (content.length > 0 && content.length < 700
+                                              && ((content.includes('365 integration')
+                                                && content.includes('extension'))
+                                                || content.includes('install chrome extension')
+                                                || content.includes('install the extension'))) {
+                                            const overlay = node.closest(
+                                              '[role="dialog"],[aria-modal="true"],[class*="Dialog"],[class*="dialog"],[class*="modal"],[class*="Modal"],[class*="banner"],[class*="Banner"]'
+                                            ) || node;
+                                            overlay.remove();
                                           }
                                         });
                                       };
                                       hideJitsiPromo();
-                                      new MutationObserver(hideJitsiPromo).observe(root, {childList:true,subtree:true});
+                                      new MutationObserver(hideJitsiPromo).observe(root,
+                                        {childList:true,subtree:true,characterData:true});
                                       try {
                                         localStorage.setItem('hide_chrome_extension_banner', 'true');
                                       } catch (ignored) {}
