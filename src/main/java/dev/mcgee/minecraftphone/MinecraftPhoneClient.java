@@ -14,6 +14,7 @@ import org.lwjgl.glfw.GLFW;
 
 public final class MinecraftPhoneClient implements ClientModInitializer {
     private static KeyBinding openPhoneKey;
+    private static KeyBinding togglePhoneVisualKey;
 
     @Override
     public void onInitializeClient() {
@@ -28,6 +29,13 @@ public final class MinecraftPhoneClient implements ClientModInitializer {
                 category
         ));
 
+        togglePhoneVisualKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.minecraftphone.toggle_visual",
+                InputUtil.Type.KEYSYM,
+                GLFW.GLFW_KEY_H,
+                category
+        ));
+
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> BrowserManager.shutdown());
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
@@ -35,26 +43,35 @@ public final class MinecraftPhoneClient implements ClientModInitializer {
                         .executes(context -> {
                             boolean enabled = PhoneCosmetic.toggle();
                             context.getSource().sendFeedback(Text.literal(enabled
-                                    ? "Phone cosmetic enabled in your offhand. Right-click with an empty main hand to open it."
-                                    : "Phone cosmetic hidden. Your inventory was not changed."));
+                                    ? "Phone visual enabled. Your real offhand item is unchanged."
+                                    : "Phone visual hidden. Your real offhand item is unchanged."));
                             return 1;
                         })
                         .then(ClientCommandManager.literal("on").executes(context -> {
                             PhoneCosmetic.setEnabled(true);
                             context.getSource().sendFeedback(Text.literal(
-                                    "Phone cosmetic enabled in your offhand. Right-click with an empty main hand to open it."));
+                                    "Phone visual enabled. Your real offhand item is unchanged."));
                             return 1;
                         }))
                         .then(ClientCommandManager.literal("off").executes(context -> {
                             PhoneCosmetic.setEnabled(false);
                             context.getSource().sendFeedback(Text.literal(
-                                    "Phone cosmetic hidden. Your inventory was not changed."));
+                                    "Phone visual hidden. Your real offhand item is unchanged."));
                             return 1;
                         }))
                 )
         );
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (togglePhoneVisualKey.wasPressed()) {
+                boolean enabled = PhoneCosmetic.toggle();
+                if (client.player != null) {
+                    client.player.sendMessage(Text.literal(enabled
+                            ? "Phone visual enabled."
+                            : "Phone visual hidden."), true);
+                }
+            }
+
             while (openPhoneKey.wasPressed()) {
                 if (client.player != null && client.currentScreen == null) {
                     client.setScreen(new PhoneScreen());
