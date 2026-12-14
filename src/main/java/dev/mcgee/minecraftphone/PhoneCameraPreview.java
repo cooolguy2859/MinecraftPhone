@@ -1,7 +1,6 @@
 package dev.mcgee.minecraftphone;
 
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.texture.NativeImage;
@@ -18,7 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class PhoneCameraPreview {
     private static final Identifier TEXTURE_ID = Identifier.of("minecraftphone", "camera_preview");
-    private static final int CAPTURE_INTERVAL_TICKS = 4;
+    private static final int CAPTURE_INTERVAL_FRAMES = 6;
     private static final int DOWNSCALE_FACTOR = 4;
 
     private static final AtomicBoolean CAPTURE_PENDING = new AtomicBoolean(false);
@@ -27,7 +26,7 @@ public final class PhoneCameraPreview {
     private static NativeImageBackedTexture texture;
     private static int textureWidth;
     private static int textureHeight;
-    private static int ticksUntilCapture;
+    private static int framesUntilCapture;
 
     private PhoneCameraPreview() {
     }
@@ -35,22 +34,25 @@ public final class PhoneCameraPreview {
     public static void setActive(boolean value) {
         active = value;
         if (value) {
-            ticksUntilCapture = 0;
+            framesUntilCapture = 0;
         }
     }
 
-    public static void tick(MinecraftClient client) {
+    /**
+     * Called from Fabric's END_MAIN world-render event, before the phone GUI is
+     * drawn. This captures the actual Minecraft world instead of recursively
+     * capturing the phone screen itself.
+     */
+    public static void captureWorldFrame(MinecraftClient client) {
         if (!active || client == null || client.world == null || client.player == null) return;
         if (CAPTURE_PENDING.get()) return;
-        if (ticksUntilCapture-- > 0) return;
-        ticksUntilCapture = CAPTURE_INTERVAL_TICKS;
+        if (framesUntilCapture-- > 0) return;
+        framesUntilCapture = CAPTURE_INTERVAL_FRAMES;
 
-        Framebuffer framebuffer = client.getFramebuffer();
         if (!CAPTURE_PENDING.compareAndSet(false, true)) return;
         try {
-            ScreenshotRecorder.takeScreenshot(framebuffer, DOWNSCALE_FACTOR, image -> {
-                client.execute(() -> uploadFrame(client, image));
-            });
+            ScreenshotRecorder.takeScreenshot(client.getFramebuffer(), DOWNSCALE_FACTOR, image ->
+                    client.execute(() -> uploadFrame(client, image)));
         } catch (RuntimeException exception) {
             CAPTURE_PENDING.set(false);
             throw exception;
