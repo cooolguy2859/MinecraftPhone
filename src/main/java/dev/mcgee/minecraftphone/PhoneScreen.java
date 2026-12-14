@@ -939,7 +939,7 @@ public final class PhoneScreen extends Screen {
             if (my >= screenY + screenH - 62 && my <= screenY + screenH - 25) {
                 callMicAllowed = false;
                 callCameraAllowed = false;
-                BrowserManager.setCallPermissions(false, false);
+                BrowserManager.stopCall();
                 navigate("calls");
                 return true;
             }
