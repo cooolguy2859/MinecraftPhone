@@ -27,6 +27,8 @@ public final class PhoneCameraPreview {
     private static int textureWidth;
     private static int textureHeight;
     private static int framesUntilCapture;
+    private static volatile long lastFrameAtMillis;
+    private static volatile String captureError;
 
     private PhoneCameraPreview() {
     }
@@ -44,7 +46,11 @@ public final class PhoneCameraPreview {
      * capturing the phone screen itself.
      */
     public static void captureWorldFrame(MinecraftClient client) {
-        if (!active || client == null || client.world == null || client.player == null) return;
+        if (!active || client == null) return;
+        if (client.world == null || client.player == null) {
+            captureError = "Join a world to use Camera";
+            return;
+        }
         if (CAPTURE_PENDING.get()) return;
         if (framesUntilCapture-- > 0) return;
         framesUntilCapture = CAPTURE_INTERVAL_FRAMES;
@@ -53,9 +59,9 @@ public final class PhoneCameraPreview {
         try {
             ScreenshotRecorder.takeScreenshot(client.getFramebuffer(), DOWNSCALE_FACTOR, image ->
                     client.execute(() -> uploadFrame(client, image)));
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
+            captureError = "Camera capture failed: " + exception.getClass().getSimpleName();
             CAPTURE_PENDING.set(false);
-            throw exception;
         }
     }
 
@@ -86,6 +92,8 @@ public final class PhoneCameraPreview {
                 }
             }
             texture.upload();
+            lastFrameAtMillis = System.currentTimeMillis();
+            captureError = null;
             ready = true;
         } finally {
             if (source != null) source.close();
@@ -97,23 +105,34 @@ public final class PhoneCameraPreview {
         context.fill(x, y, x + width, y + height, 0xFF05070D);
         NativeImageBackedTexture current = texture;
         if (!ready || current == null || textureWidth <= 0 || textureHeight <= 0) {
+            String message = captureError == null ? "Waiting for Minecraft's live view..." : captureError;
             context.drawCenteredTextWithShadow(
                     MinecraftClient.getInstance().textRenderer,
-                    "Loading game view...",
+                    message,
                     x + width / 2, y + height / 2, 0xFFFFFFFF
             );
             return;
         }
 
-        // Preserve the game's aspect ratio instead of stretching a landscape
-        // Minecraft view to fill the portrait phone display.
-        float scale = Math.min((float) width / textureWidth, (float) height / textureHeight);
-        int drawWidth = Math.max(1, Math.round(textureWidth * scale));
-        int drawHeight = Math.max(1, Math.round(textureHeight * scale));
+        // Fill the portrait camera preview and crop the sides of the landscape
+        // game frame. Contain/letterbox made the preview look like a tiny thumbnail.
+        float scale = Math.max((float) width / textureWidth, (float) height / textureHeight);
+        int drawWidth = Math.max(1, (int) Math.ceil(textureWidth * scale));
+        int drawHeight = Math.max(1, (int) Math.ceil(textureHeight * scale));
         int drawX = x + (width - drawWidth) / 2;
         int drawY = y + (height - drawHeight) / 2;
-        context.drawTexture(RenderPipelines.GUI_TEXTURED, TEXTURE_ID,
-                drawX, drawY, 0.0F, 0.0F, drawWidth, drawHeight,
-                textureWidth, textureHeight);
+        context.enableScissor(x, y, x + width, y + height);
+        try {
+            context.drawTexture(RenderPipelines.GUI_TEXTURED, TEXTURE_ID,
+                    drawX, drawY, 0.0F, 0.0F, drawWidth, drawHeight,
+                    textureWidth, textureHeight);
+        } finally {
+            context.disableScissor();
+        }
+
+        // A small live indicator makes it clear this is the in-game camera feed.
+        context.fill(x + 7, y + 7, x + 39, y + 21, 0xAA111827);
+        context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer,
+                "LIVE", x + 12, y + 10, 0xFFFF6B72);
     }
 }
