@@ -10,6 +10,8 @@ import net.minecraft.client.input.CharInput;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.client.util.ScreenshotRecorder;
+import net.minecraft.client.sound.PositionedSoundInstance;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
@@ -151,11 +153,14 @@ public final class PhoneScreen extends Screen {
         context.fill(0, 0, width, height, 0xB9000000);
 
         // Phone shell and glass.
-        context.fill(phoneX - 5, phoneY - 5, phoneX + phoneW + 5, phoneY + phoneH + 5, 0xFF05060A);
+        context.fill(phoneX - 7, phoneY - 7, phoneX + phoneW + 7, phoneY + phoneH + 7, 0x66000000);
+        context.fill(phoneX - 3, phoneY - 3, phoneX + phoneW + 3, phoneY + phoneH + 3, 0xFF030408);
         context.fill(phoneX, phoneY, phoneX + phoneW, phoneY + phoneH, CASE_COLORS[selectedCase]);
+        context.fill(phoneX + 2, phoneY + 2, phoneX + phoneW - 2, phoneY + phoneH - 2, 0xFF080B12);
         context.fill(screenX, screenY, screenX + screenW, screenY + screenH, 0xFF080D18);
-        context.fill(screenX + 5, screenY + 5, screenX + screenW - 5,
-                screenY + screenH - 5, 0xFF101827);
+        context.fill(screenX + 4, screenY + 4, screenX + screenW - 4, screenY + screenH - 4, 0xFF101827);
+        context.fill(phoneX + phoneW / 2 - 25, phoneY + 5, phoneX + phoneW / 2 + 25, phoneY + 8, 0xFF303541);
+        context.fill(phoneX + phoneW / 2 + 34, phoneY + 4, phoneX + phoneW / 2 + 40, phoneY + 10, 0xFF202C43);
 
         drawStatusBar(context);
         drawCurrentPage(context, mouseX, mouseY);
@@ -699,6 +704,13 @@ public final class PhoneScreen extends Screen {
         };
     }
 
+    private void playUiClick() {
+        if (client != null) {
+            client.getSoundManager().play(PositionedSoundInstance.master(
+                    SoundEvents.UI_BUTTON_CLICK, 0.72F));
+        }
+    }
+
     private void drawPill(DrawContext context, String text, int x, int y,
                           int w, int h, int color) {
         context.fill(x, y, x + w, y + h, color);
@@ -789,6 +801,7 @@ public final class PhoneScreen extends Screen {
         int mx = (int) click.x();
         int my = (int) click.y();
         if (click.button() != 0) return false;
+        playUiClick();
 
         if ("lock".equals(page)) {
             navigate("home");
