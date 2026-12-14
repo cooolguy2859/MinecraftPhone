@@ -6,9 +6,13 @@ An iPhone-inspired client-side smartphone interface for **Minecraft Java 1.21.11
 
 Press **P** in a world. The key can be rebound in **Options → Controls → Key Binds → Minecraft Phone**.
 
-## Included in the first build
+## Apps and features
 
-- Phone lock screen, status bar, home screen, app icons, dock, and phone frame.
+- iPhone-style lock screen, status bar, four-column home screen, app icons, dock, and phone frame.
+- **TikTok:** Opens TikTok's real website in an embedded Chromium browser. It can show the public For You experience where TikTok makes it available.
+- **YouTube:** Opens the real YouTube website in the same embedded browser system.
+- Both websites handle their own sign-in pages. The mod does not collect or store passwords. Cookies and website data are kept in the local browser profile so sites may remember signed-in sessions.
+- The ↻ button reloads the current page. The ↗ button opens that site in your normal browser if an embedded page does not work.
 - Online player contacts from the current server player list.
 - Messages sent with the server's standard `/msg` command.
 - A call-screen preview for selecting an online player.
@@ -19,9 +23,13 @@ Press **P** in a world. The key can be rebound in **Options → Controls → Key
 - Notes text field, date calendar, and a local Gram-style demo feed.
 - Playable mini Tetris (arrow keys to move/drop, Space to rotate, R to restart).
 
-## Current limitations
+## Browser setup and limitations
 
-This is the first playable UI build, not a full mobile operating system. Messages are sent through the current server's `/msg` command; replies are still shown by the server's normal chat UI. The call screen is a visual preview only: live voice/video requires a compatible voice service and server integration. The music page is an interface preview and does not stream music. The gallery lists screenshot files but does not yet render image thumbnails. Gram and marketplace are local UI previews, not a shared social network or trading backend.
+The first time TikTok or YouTube opens, the mod downloads the platform-specific JCEF/Chromium runtime. An internet connection is needed for this setup and to browse either site. The downloaded engine and persistent browser profile are stored inside `.minecraft/minecraftphone/`.
+
+The sites control their own feeds, login prompts, verification steps, and availability. Some services may restrict sign-in or playback in embedded browsers; use the ↗ button to switch to your regular browser in that case. TikTok may show logged-out content differently from a signed-in feed. The browser profile is local to this Minecraft installation.
+
+This is still a client-side phone interface, not a full mobile operating system. Messages are sent through the current server's `/msg` command; replies are shown by the server's normal chat UI. The call screen is a visual preview only: live voice/video requires a compatible voice service and server integration. The music page is an interface preview and does not stream music. The gallery lists screenshot files but does not yet render image thumbnails. Gram and marketplace are local UI previews, not a shared social network or trading backend.
 
 ## Build
 
