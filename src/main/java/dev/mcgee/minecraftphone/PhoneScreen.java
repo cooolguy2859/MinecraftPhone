@@ -24,24 +24,26 @@ import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class PhoneScreen extends Screen {
+    // The order matches the home-screen layout in the phone design reference.
+    // Every icon maps to a page that exists in this mod.
     private static final String[] APPS = {
-            "Messages", "Contacts", "Calls", "TikTok",
-            "YouTube", "Gallery", "Camera", "Music",
+            "TikTok", "YouTube", "Contacts", "Calls",
+            "Messages", "Gallery", "Camera", "Music",
             "Settings", "Games", "Cases", "Notes",
             "Calendar", "Gram"
     };
 
     private static final int[] APP_COLORS = {
-            0xFF20B96B, 0xFF2687D7, 0xFF35B978, 0xFF171717,
-            0xFFE62117, 0xFFE2A33A, 0xFF768FA4, 0xFFB84AA1,
+            0xFF111318, 0xFFE62117, 0xFFB87FE6, 0xFF24B86A,
+            0xFF20B96B, 0xFFE2A33A, 0xFF71889F, 0xFFB84AA1,
             0xFF737B8B, 0xFF13A5A0, 0xFF7046B8, 0xFFE18B35,
             0xFF2779C8, 0xFFCE4774
     };
 
     private static final String[] APP_SYMBOLS = {
-            "M", "C", "☎", "♪",
-            "▶", "G", "◎", "♫",
-            "⚙", "T", "◆", "N",
+            "♪", "▶", "●", "☎",
+            "•••", "✿", "◎", "♫",
+            "⚙", "▰", "◆", "N",
             "31", "G"
     };
 
@@ -189,13 +191,12 @@ public final class PhoneScreen extends Screen {
         context.getMatrices().translate(layoutOffsetX, layoutOffsetY);
         context.getMatrices().scale(layoutScale, layoutScale);
 
-        // Phone shell and glass.
-        context.fill(phoneX - 7, phoneY - 7, phoneX + phoneW + 7, phoneY + phoneH + 7, 0x66000000);
-        context.fill(phoneX - 3, phoneY - 3, phoneX + phoneW + 3, phoneY + phoneH + 3, 0xFF030408);
-        context.fill(phoneX, phoneY, phoneX + phoneW, phoneY + phoneH, CASE_COLORS[selectedCase]);
-        context.fill(phoneX + 2, phoneY + 2, phoneX + phoneW - 2, phoneY + phoneH - 2, 0xFF080B12);
-        context.fill(screenX, screenY, screenX + screenW, screenY + screenH, 0xFF080D18);
-        context.fill(screenX + 4, screenY + 4, screenX + screenW - 4, screenY + screenH - 4, 0xFF101827);
+        // Layered rounded shell, polished dark bezel, and inset glass.
+        drawRoundedRect(context, phoneX - 7, phoneY - 7, phoneW + 14, phoneH + 14, 31, 0x66000000);
+        drawRoundedRect(context, phoneX - 3, phoneY - 3, phoneW + 6, phoneH + 6, 29, 0xFF030408);
+        drawRoundedRect(context, phoneX, phoneY, phoneW, phoneH, 27, CASE_COLORS[selectedCase]);
+        drawRoundedRect(context, phoneX + 3, phoneY + 3, phoneW - 6, phoneH - 6, 24, 0xFF080B12);
+        drawRoundedRect(context, screenX, screenY, screenW, screenH, 21, 0xFF080D18);
         context.fill(phoneX + phoneW / 2 - 25, phoneY + 5, phoneX + phoneW / 2 + 25, phoneY + 8, 0xFF303541);
         context.fill(phoneX + phoneW / 2 + 34, phoneY + 4, phoneX + phoneW / 2 + 40, phoneY + 10, 0xFF202C43);
 
@@ -268,48 +269,159 @@ public final class PhoneScreen extends Screen {
     }
 
     private void drawHome(DrawContext context, int mouseX, int mouseY) {
-        context.fill(screenX + 5, screenY + 26, screenX + screenW - 5,
-                screenY + screenH - 5, WALLPAPERS[selectedWallpaper]);
-        context.drawTextWithShadow(textRenderer, "Good day!", screenX + 13, screenY + 39, 0xFFFFFFFF);
+        drawHomeWallpaper(context);
+        context.drawTextWithShadow(textRenderer, "Good afternoon", screenX + 13, screenY + 39, 0xFFFFFFFF);
         context.drawTextWithShadow(textRenderer, "Minecraft • " + worldLabel(),
-                screenX + 13, screenY + 55, 0xFFC7D7EE);
-        context.fill(screenX + 10, screenY + 75, screenX + screenW - 10,
-                screenY + 96, 0xFFE7EBF3);
-        context.drawTextWithShadow(textRenderer, "⌕  Search apps",
-                screenX + 18, screenY + 82, 0xFF1E2633);
+                screenX + 13, screenY + 55, 0xFFCED8F4);
 
         int columns = 4;
-        int tileW = (screenW - 22) / columns;
-        int tileH = 65;
-        int startX = screenX + 5;
-        int startY = screenY + 110;
+        int tileW = (screenW - 12) / columns;
+        int tileH = 70;
+        int startX = screenX + 6;
+        int startY = screenY + 83;
 
         for (int i = 0; i < APPS.length; i++) {
             int col = i % columns;
             int row = i / columns;
-            int x = startX + col * tileW;
-            int y = startY + row * tileH;
-            int iconSize = 31;
-            int iconX = x + (tileW - iconSize) / 2;
-            context.fill(iconX, y, iconX + iconSize, y + iconSize, APP_COLORS[i]);
-            context.drawCenteredTextWithShadow(textRenderer, APP_SYMBOLS[i],
-                    iconX + iconSize / 2, y + 10, 0xFFFFFFFF);
+            int cellX = startX + col * tileW;
+            int cellY = startY + row * tileH;
+            int iconSize = 39;
+            int iconX = cellX + (tileW - iconSize) / 2;
+            drawAppIcon(context, i, iconX, cellY, iconSize);
             context.drawCenteredTextWithShadow(textRenderer, APPS[i],
-                    x + tileW / 2, y + 40, 0xFFFFFFFF);
+                    cellX + tileW / 2, cellY + 45, 0xFFFFFFFF);
         }
 
-        // Dock.
+        // Translucent three-app dock, like the supplied iPhone reference.
         int dockY = screenY + screenH - 47;
-        context.fill(screenX + 12, dockY, screenX + screenW - 12,
-                dockY + 28, 0xAA030711);
-        String[] dock = {"Calls", "Messages", "Camera"};
-        for (int i = 0; i < dock.length; i++) {
-            int x = screenX + 35 + i * ((screenW - 70) / 2);
-            int color = i == 0 ? 0xFF24A95D : i == 1 ? 0xFF20B96B : 0xFF71899E;
-            context.fill(x - 10, dockY + 4, x + 10, dockY + 23, color);
-            context.drawCenteredTextWithShadow(textRenderer,
-                    i == 0 ? "☎" : i == 1 ? "M" : "◎", x, dockY + 9, 0xFFFFFFFF);
+        drawRoundedRect(context, screenX + 12, dockY, screenW - 24, 36, 14, 0xAA17152A);
+        int[] dockApps = {3, 4, 6}; // Calls, Messages, Camera
+        for (int i = 0; i < dockApps.length; i++) {
+            int x = screenX + 43 + i * ((screenW - 86) / 2);
+            drawAppIcon(context, dockApps[i], x - 17, dockY + 2, 34);
         }
+    }
+
+    private void drawHomeWallpaper(DrawContext context) {
+        int left = screenX + 4;
+        int top = screenY + 25;
+        int right = screenX + screenW - 4;
+        int bottom = screenY + screenH - 4;
+        int from = WALLPAPERS[selectedWallpaper];
+        int to = 0xFF090719;
+        int bands = 30;
+        for (int i = 0; i < bands; i++) {
+            int y1 = top + (bottom - top) * i / bands;
+            int y2 = top + (bottom - top) * (i + 1) / bands + 1;
+            float t = (float) i / (bands - 1);
+            context.fill(left, y1, right, y2, blendColor(from, to, t));
+        }
+
+        // Soft purple light wave along the lower wallpaper, behind the dock.
+        int waveBase = screenY + screenH - 128;
+        for (int x = left + 2; x < right - 2; x += 4) {
+            double phase = (x - left) * 0.045;
+            int y = waveBase + (int) (Math.sin(phase) * 10.0);
+            context.fill(x, y + 5, Math.min(right, x + 5), y + 8, 0x884D26B8);
+            context.fill(x, y + 8, Math.min(right, x + 5), y + 10, 0x443B188A);
+        }
+    }
+
+    private static int blendColor(int first, int second, float amount) {
+        int a = (int) (((first >>> 24) & 255) * (1 - amount) + ((second >>> 24) & 255) * amount);
+        int r = (int) (((first >>> 16) & 255) * (1 - amount) + ((second >>> 16) & 255) * amount);
+        int g = (int) (((first >>> 8) & 255) * (1 - amount) + ((second >>> 8) & 255) * amount);
+        int b = (int) ((first & 255) * (1 - amount) + (second & 255) * amount);
+        return (a << 24) | (r << 16) | (g << 8) | b;
+    }
+
+    private void drawAppIcon(DrawContext context, int index, int x, int y, int size) {
+        int color = APP_COLORS[index];
+        drawRoundedRect(context, x, y, size, size, Math.max(7, size / 4), color);
+        context.fill(x + 3, y + 3, x + size - 3, y + 5, 0x22FFFFFF);
+
+        String app = APPS[index];
+        int cx = x + size / 2;
+        int cy = y + size / 2;
+        switch (app) {
+            case "TikTok" -> {
+                context.drawCenteredTextWithShadow(textRenderer, "♪", cx - 1, y + 8, 0xFF25F4EE);
+                context.drawCenteredTextWithShadow(textRenderer, "♪", cx + 1, y + 7, 0xFFFF315D);
+                context.drawCenteredTextWithShadow(textRenderer, "♪", cx, y + 7, 0xFFFFFFFF);
+            }
+            case "YouTube" -> {
+                drawRoundedRect(context, x + 6, y + 11, size - 12, size - 22, 7, 0xFFFFFFFF);
+                context.drawCenteredTextWithShadow(textRenderer, "▶", cx, y + 13, 0xFFE62117);
+            }
+            case "Contacts" -> {
+                drawRoundedRect(context, cx - 6, y + 7, 12, 12, 6, 0xFFFFFFFF);
+                drawRoundedRect(context, cx - 12, y + 21, 24, 11, 6, 0xFFFFFFFF);
+            }
+            case "Calls" -> context.drawCenteredTextWithShadow(textRenderer, "☎", cx, y + 9, 0xFFFFFFFF);
+            case "Messages" -> {
+                drawRoundedRect(context, x + 6, y + 9, size - 12, 21, 8, 0xFFFFFFFF);
+                context.fill(x + 11, y + 27, x + 16, y + 33, 0xFFFFFFFF);
+                context.drawCenteredTextWithShadow(textRenderer, "•••", cx, y + 15, 0xFF20B96B);
+            }
+            case "Gallery" -> {
+                int petal = size / 5;
+                int[][] points = {{cx - petal / 2, cy - petal * 2}, {cx + petal, cy - petal},
+                        {cx + petal, cy + petal}, {cx - petal / 2, cy + petal * 2},
+                        {cx - petal * 2, cy + petal}, {cx - petal * 2, cy - petal}};
+                int[] petals = {0xFFFF6B6B, 0xFFFFC857, 0xFF65D6A5, 0xFF5CB8FF, 0xFFB58CFF, 0xFFFF8CC6};
+                for (int i = 0; i < points.length; i++) {
+                    drawRoundedRect(context, points[i][0], points[i][1], petal, petal, 3, petals[i]);
+                }
+            }
+            case "Camera" -> {
+                drawRoundedRect(context, x + 6, y + 11, size - 12, size - 19, 6, 0xFFEAF1F8);
+                drawRoundedRect(context, cx - 7, cy - 5, 14, 14, 7, 0xFF29425B);
+                drawRoundedRect(context, cx - 3, cy - 1, 6, 6, 3, 0xFF7EC7FF);
+            }
+            case "Music" -> context.drawCenteredTextWithShadow(textRenderer, "♫", cx, y + 8, 0xFFFFFFFF);
+            case "Settings" -> context.drawCenteredTextWithShadow(textRenderer, "⚙", cx, y + 8, 0xFFFFFFFF);
+            case "Games" -> {
+                drawRoundedRect(context, x + 6, y + 12, size - 12, size - 22, 7, 0xFFFFFFFF);
+                context.fill(cx - 10, cy - 1, cx + 1, cy + 2, 0xFF343A48);
+                context.fill(cx - 6, cy - 5, cx - 3, cy + 6, 0xFF343A48);
+                context.fill(cx + 6, cy - 3, cx + 10, cy + 1, 0xFF7B45CE);
+            }
+            case "Cases" -> context.drawCenteredTextWithShadow(textRenderer, "◆", cx, y + 9, 0xFFFFFFFF);
+            case "Notes" -> {
+                drawRoundedRect(context, x + 8, y + 6, size - 16, size - 12, 5, 0xFFFFF5D8);
+                for (int line = 0; line < 3; line++) {
+                    context.fill(x + 12, y + 15 + line * 6, x + size - 12, y + 17 + line * 6, 0xFFDBA83A);
+                }
+            }
+            case "Calendar" -> {
+                context.fill(x + 5, y + 7, x + size - 5, y + 15, 0xFFD94C4C);
+                context.drawCenteredTextWithShadow(textRenderer, "31", cx, y + 17, 0xFF243247);
+            }
+            case "Gram" -> {
+                drawRoundedRect(context, x + 8, y + 8, size - 16, size - 16, 7, 0xFFFFFFFF);
+                drawRoundedRect(context, cx - 6, cy - 6, 12, 12, 6, 0xFFCE4774);
+                context.fill(x + size - 13, y + 10, x + size - 9, y + 14, 0xFFCE4774);
+            }
+        }
+    }
+
+    private void drawRoundedRect(DrawContext context, int x, int y, int w, int h,
+                                 int radius, int color) {
+        if (w <= 0 || h <= 0) return;
+        int r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
+        if (r < 2) {
+            context.fill(x, y, x + w, y + h, color);
+            return;
+        }
+        for (int band = 0; band < r; band += 2) {
+            double dy = r - band;
+            int inset = r - (int) Math.sqrt(Math.max(0.0, r * r - dy * dy));
+            int next = Math.min(r, band + 2);
+            context.fill(x + inset, y + band, x + w - inset, y + next, color);
+            int bottomBand = h - next;
+            context.fill(x + inset, y + bottomBand, x + w - inset, y + h - band, color);
+        }
+        context.fill(x, y + r, x + w, y + h - r, color);
     }
 
     private void drawBackHeader(DrawContext context, String title) {
@@ -729,13 +841,16 @@ public final class PhoneScreen extends Screen {
             session.uploadTexture(client);
             PhoneBrowserTexture texture = session.texture();
             if (texture.hasTexture()) {
-                // JCEF's device scale factor makes onPaint deliver a high-density
-                // texture (normally 2x the CSS viewport). Use the actual uploaded
-                // texture dimensions here; passing VIEW_WIDTH/VIEW_HEIGHT crops
-                // the top-left portion on high-DPI browser frames.
-                context.drawTexture(RenderPipelines.GUI_TEXTURED, texture.id(),
-                        x, y, 0.0F, 0.0F, w, h,
-                        texture.width(), texture.height());
+                // Keep every browser pixel clipped to the phone glass. CEF paints
+                // at device scale, so use the uploaded texture's real pixel size.
+                context.enableScissor(x, y, x + w, y + h);
+                try {
+                    context.drawTexture(RenderPipelines.GUI_TEXTURED, texture.id(),
+                            x, y, 0.0F, 0.0F, w, h,
+                            texture.width(), texture.height());
+                } finally {
+                    context.disableScissor();
+                }
                 return;
             }
         }
@@ -942,10 +1057,10 @@ public final class PhoneScreen extends Screen {
 
         if ("home".equals(page)) {
             int columns = 4;
-            int tileW = (screenW - 22) / columns;
-            int tileH = 65;
-            int startX = screenX + 5;
-            int startY = screenY + 110;
+            int tileW = (screenW - 12) / columns;
+            int tileH = 70;
+            int startX = screenX + 6;
+            int startY = screenY + 83;
             if (my >= startY && my < startY + tileH * 4) {
                 int col = (mx - startX) / tileW;
                 int row = (my - startY) / tileH;
