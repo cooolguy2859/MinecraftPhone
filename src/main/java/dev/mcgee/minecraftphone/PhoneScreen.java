@@ -1161,10 +1161,12 @@ public final class PhoneScreen extends Screen {
             int startButtonY = screenY + screenH - 61;
             if (my >= startButtonY && my <= startButtonY + 30) {
                 if (!selectedCallPlayers.isEmpty()) {
-                    activeCallRoom = "MinecraftPhone-" + java.util.UUID.randomUUID().toString().replace("-", "");
+                    String roomMode = "voice".equals(selectedCallMode) ? "VOICE" : "FACETIME";
+                    activeCallRoom = "MinecraftPhone-" + roomMode + "-"
+                            + java.util.UUID.randomUUID().toString().replace("-", "");
                     BrowserManager.setCallPermissions(callMicAllowed, callCameraAllowed);
                     BrowserManager.startCall(activeCallRoom, selectedCallMode);
-                    String roomMessage = "MinecraftPhone call room: " + activeCallRoom
+                    String roomMessage = "MinecraftPhone " + roomMode + " room code: " + activeCallRoom
                             + ". Open Phone > Calls > Join Room and enter this code.";
                     if (client.getNetworkHandler() != null) {
                         for (String playerName : selectedCallPlayers) {
@@ -1213,6 +1215,13 @@ public final class PhoneScreen extends Screen {
                 room = room.replaceAll("[^A-Za-z0-9_-]", "");
                 if (!room.isEmpty()) {
                     activeCallRoom = room;
+                    String normalizedRoom = room.toUpperCase(java.util.Locale.ROOT);
+                    if (normalizedRoom.startsWith("MINECRAFTPHONE-VOICE-")) {
+                        selectedCallMode = "voice";
+                        callCameraAllowed = false;
+                    } else if (normalizedRoom.startsWith("MINECRAFTPHONE-FACETIME-")) {
+                        selectedCallMode = "facetime";
+                    }
                     BrowserManager.setCallPermissions(callMicAllowed, callCameraAllowed);
                     BrowserManager.startCall(activeCallRoom, selectedCallMode);
                     client.setScreen(new PhoneScreen("active_call", "Joined room"));
