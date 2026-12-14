@@ -10,7 +10,9 @@ import org.cef.browser.PhoneHeadlessBrowser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.awt.Desktop;
 import java.io.File;
+import java.net.URI;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -118,9 +120,45 @@ public final class BrowserManager {
         if (session != null) session.browser().typeCodePoint(codePoint);
     }
 
+    public static void openExternal(String app) {
+        String url = "tiktok".equals(app) ? "https://www.tiktok.com/foryou"
+                : "https://www.youtube.com/";
+        try {
+            if (!Desktop.isDesktopSupported()) {
+                throw new UnsupportedOperationException("This system has no default desktop browser handler");
+            }
+            Desktop.getDesktop().browse(URI.create(url));
+        } catch (Exception exception) {
+            LOGGER.warn("Could not open {} in the default browser", app, exception);
+        }
+    }
+
     public static void navigateBack(String app) {
         BrowserSession session = SESSIONS.get(app);
         if (session != null && session.browser().canGoBack()) session.browser().goBack();
+    }
+
+    public static void shutdown() {
+        BROWSER_THREAD.execute(() -> {
+            for (BrowserSession session : SESSIONS.values()) {
+                try {
+                    session.browser().close(true);
+                } catch (Throwable throwable) {
+                    LOGGER.warn("Could not close a phone browser session", throwable);
+                }
+            }
+            SESSIONS.clear();
+            try {
+                CefClient client = cefClient;
+                cefClient = null;
+                if (client != null) client.dispose();
+                CefApp app = cefApp;
+                cefApp = null;
+                if (app != null) app.dispose();
+            } catch (Throwable throwable) {
+                LOGGER.warn("Could not shut down the phone browser engine cleanly", throwable);
+            }
+        });
     }
 
     public static void reload(String app) {
@@ -140,10 +178,11 @@ public final class BrowserManager {
             try {
                 File installDirectory = new File(gameDirectory, "minecraftphone/jcef-engine");
                 File profileDirectory = new File(gameDirectory, "minecraftphone/browser-profile");
+                File cacheDirectory = new File(profileDirectory, "default");
                 if (!installDirectory.mkdirs() && !installDirectory.isDirectory()) {
                     throw new IllegalStateException("Could not create browser engine folder");
                 }
-                if (!profileDirectory.mkdirs() && !profileDirectory.isDirectory()) {
+                if (!cacheDirectory.mkdirs() && !cacheDirectory.isDirectory()) {
                     throw new IllegalStateException("Could not create browser profile folder");
                 }
 
@@ -161,7 +200,7 @@ public final class BrowserManager {
                 CefSettings settings = builder.getCefSettings();
                 settings.windowless_rendering_enabled = true;
                 settings.root_cache_path = profileDirectory.getAbsolutePath();
-                settings.cache_path = profileDirectory.getAbsolutePath();
+                settings.cache_path = cacheDirectory.getAbsolutePath();
                 settings.persist_session_cookies = true;
                 settings.log_severity = CefSettings.LogSeverity.LOGSEVERITY_ERROR;
                 builder.addJcefArgs("--disable-gpu", "--off-screen-rendering-enabled");
