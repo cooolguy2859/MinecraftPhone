@@ -1,5 +1,6 @@
 {
   "key.category.minecraftphone.general": "Minecraft Phone",
   "key.minecraftphone.open": "Open Phone",
-  "item.minecraftphone.phone": "Minecraft Phone"
+  "item.minecraftphone.phone": "Minecraft Phone",
+  "key.minecraftphone.toggle_visual": "Toggle Phone Visual"
 }
