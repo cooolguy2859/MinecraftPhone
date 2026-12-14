@@ -6,6 +6,8 @@ import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.EditBoxWidget;
 import net.minecraft.client.input.KeyInput;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.client.util.ScreenshotRecorder;
 import net.minecraft.text.Text;
@@ -21,22 +23,24 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public final class PhoneScreen extends Screen {
     private static final String[] APPS = {
-            "Messages", "Contacts", "Calls",
-            "Gallery", "Camera", "Music",
-            "Settings", "Games", "Cases",
-            "Notes", "Calendar", "Gram"
+            "Messages", "Contacts", "Calls", "TikTok",
+            "YouTube", "Gallery", "Camera", "Music",
+            "Settings", "Games", "Cases", "Notes",
+            "Calendar", "Gram"
     };
 
     private static final int[] APP_COLORS = {
-            0xFF20B96B, 0xFF2687D7, 0xFF35B978,
-            0xFFE2A33A, 0xFF768FA4, 0xFFB84AA1,
-            0xFF737B8B, 0xFF13A5A0, 0xFF7046B8,
-            0xFFE18B35, 0xFF2779C8, 0xFFCE4774
+            0xFF20B96B, 0xFF2687D7, 0xFF35B978, 0xFF171717,
+            0xFFE62117, 0xFFE2A33A, 0xFF768FA4, 0xFFB84AA1,
+            0xFF737B8B, 0xFF13A5A0, 0xFF7046B8, 0xFFE18B35,
+            0xFF2779C8, 0xFFCE4774
     };
 
     private static final String[] APP_SYMBOLS = {
-            "M", "C", "☎", "G", "◎", "♪",
-            "⚙", "T", "◆", "N", "31", "G"
+            "M", "C", "☎", "♪",
+            "▶", "G", "◎", "♫",
+            "⚙", "T", "◆", "N",
+            "31", "G"
     };
 
     private static final int[] CASE_COLORS = {
@@ -86,6 +90,10 @@ public final class PhoneScreen extends Screen {
     @Override
     protected void init() {
         calculateLayout();
+
+        if (isBrowserPage()) {
+            BrowserManager.open(page, client.runDirectory);
+        }
 
         if ("chat".equals(page)) {
             composer = EditBoxWidget.builder()
@@ -184,6 +192,7 @@ public final class PhoneScreen extends Screen {
             case "notes" -> drawNotes(context);
             case "calendar" -> drawCalendar(context);
             case "gram" -> drawGram(context);
+            case "tiktok", "youtube" -> drawWebApp(context);
             default -> drawHome(context, mouseX, mouseY);
         }
 
@@ -221,10 +230,10 @@ public final class PhoneScreen extends Screen {
         context.drawTextWithShadow(textRenderer, "⌕  Search apps",
                 screenX + 18, screenY + 82, 0xFF1E2633);
 
-        int columns = 3;
-        int tileW = (screenW - 26) / columns;
+        int columns = 4;
+        int tileW = (screenW - 22) / columns;
         int tileH = 65;
-        int startX = screenX + 8;
+        int startX = screenX + 5;
         int startY = screenY + 110;
 
         for (int i = 0; i < APPS.length; i++) {
@@ -232,7 +241,7 @@ public final class PhoneScreen extends Screen {
             int row = i / columns;
             int x = startX + col * tileW;
             int y = startY + row * tileH;
-            int iconSize = 34;
+            int iconSize = 31;
             int iconX = x + (tileW - iconSize) / 2;
             context.fill(iconX, y, iconX + iconSize, y + iconSize, APP_COLORS[i]);
             context.drawCenteredTextWithShadow(textRenderer, APP_SYMBOLS[i],
@@ -262,6 +271,10 @@ public final class PhoneScreen extends Screen {
                 screenX + 12, screenY + 39, 0xFF8FC6FF);
         context.drawCenteredTextWithShadow(textRenderer, title,
                 screenX + screenW / 2, screenY + 39, 0xFFFFFFFF);
+        if (isBrowserPage()) {
+            drawPill(context, "↻", screenX + screenW - 36, screenY + 30,
+                    25, 25, 0xFF263A54);
+        }
     }
 
     private void drawPlayerPicker(DrawContext context, String title, String subtitle) {
@@ -512,6 +525,91 @@ public final class PhoneScreen extends Screen {
         }
     }
 
+    private void drawWebApp(DrawContext context) {
+        int x = browserLeft();
+        int y = browserTop();
+        int w = browserWidth();
+        int h = browserHeight();
+
+        context.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF05080E);
+        BrowserManager.BrowserSession session = BrowserManager.getSession(page);
+        if (session != null) {
+            session.uploadTexture(client);
+            PhoneBrowserTexture texture = session.texture();
+            if (texture.hasTexture()) {
+                context.drawTexture(RenderPipelines.GUI_TEXTURED, texture.id(),
+                        x, y, 0.0F, 0.0F, w, h,
+                        BrowserManager.VIEW_WIDTH, BrowserManager.VIEW_HEIGHT);
+                return;
+            }
+        }
+
+        context.fill(x, y, x + w, y + h, 0xFF101A29);
+        context.drawCenteredTextWithShadow(textRenderer, "Starting " + pageTitle() + "...",
+                x + w / 2, y + h / 2 - 13, 0xFFFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer, BrowserManager.getStatus(),
+                x + w / 2, y + h / 2 + 7, 0xFFB6C8DF);
+        context.drawCenteredTextWithShadow(textRenderer, "First start downloads the browser engine",
+                x + w / 2, y + h / 2 + 26, 0xFF879AB4);
+    }
+
+    private boolean isBrowserPage() {
+        return "tiktok".equals(page) || "youtube".equals(page);
+    }
+
+    private int browserLeft() {
+        return screenX + 9;
+    }
+
+    private int browserTop() {
+        return screenY + 64;
+    }
+
+    private int browserWidth() {
+        return screenW - 18;
+    }
+
+    private int browserHeight() {
+        return screenH - 80;
+    }
+
+    private boolean isInsideBrowser(double mouseX, double mouseY) {
+        return mouseX >= browserLeft() && mouseX < browserLeft() + browserWidth()
+                && mouseY >= browserTop() && mouseY < browserTop() + browserHeight();
+    }
+
+    private int browserPixelX(double mouseX) {
+        return Math.max(0, Math.min(BrowserManager.VIEW_WIDTH - 1,
+                (int) ((mouseX - browserLeft()) * BrowserManager.VIEW_WIDTH / browserWidth())));
+    }
+
+    private int browserPixelY(double mouseY) {
+        return Math.max(0, Math.min(BrowserManager.VIEW_HEIGHT - 1,
+                (int) ((mouseY - browserTop()) * BrowserManager.VIEW_HEIGHT / browserHeight())));
+    }
+
+    private static int toAwtKey(int key) {
+        if (key >= GLFW.GLFW_KEY_A && key <= GLFW.GLFW_KEY_Z) return key;
+        if (key >= GLFW.GLFW_KEY_0 && key <= GLFW.GLFW_KEY_9) return key;
+        return switch (key) {
+            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> java.awt.event.KeyEvent.VK_ENTER;
+            case GLFW.GLFW_KEY_BACKSPACE -> java.awt.event.KeyEvent.VK_BACK_SPACE;
+            case GLFW.GLFW_KEY_TAB -> java.awt.event.KeyEvent.VK_TAB;
+            case GLFW.GLFW_KEY_SPACE -> java.awt.event.KeyEvent.VK_SPACE;
+            case GLFW.GLFW_KEY_DELETE -> java.awt.event.KeyEvent.VK_DELETE;
+            case GLFW.GLFW_KEY_LEFT -> java.awt.event.KeyEvent.VK_LEFT;
+            case GLFW.GLFW_KEY_RIGHT -> java.awt.event.KeyEvent.VK_RIGHT;
+            case GLFW.GLFW_KEY_UP -> java.awt.event.KeyEvent.VK_UP;
+            case GLFW.GLFW_KEY_DOWN -> java.awt.event.KeyEvent.VK_DOWN;
+            case GLFW.GLFW_KEY_HOME -> java.awt.event.KeyEvent.VK_HOME;
+            case GLFW.GLFW_KEY_END -> java.awt.event.KeyEvent.VK_END;
+            case GLFW.GLFW_KEY_PAGE_UP -> java.awt.event.KeyEvent.VK_PAGE_UP;
+            case GLFW.GLFW_KEY_PAGE_DOWN -> java.awt.event.KeyEvent.VK_PAGE_DOWN;
+            case GLFW.GLFW_KEY_ESCAPE -> java.awt.event.KeyEvent.VK_ESCAPE;
+            default -> -1;
+        };
+    }
+
     private void drawPill(DrawContext context, String text, int x, int y,
                           int w, int h, int color) {
         context.fill(x, y, x + w, y + h, color);
@@ -539,6 +637,8 @@ public final class PhoneScreen extends Screen {
             case "notes" -> "Notes";
             case "calendar" -> "Calendar";
             case "gram" -> "Gram";
+            case "tiktok" -> "TikTok";
+            case "youtube" -> "YouTube";
             default -> "Phone";
         };
     }
@@ -606,6 +706,13 @@ public final class PhoneScreen extends Screen {
         }
 
         // Back button.
+        if (isBrowserPage()
+                && mx >= screenX + screenW - 42 && mx <= screenX + screenW - 7
+                && my >= screenY + 27 && my <= screenY + 58) {
+            BrowserManager.reload(page);
+            return true;
+        }
+
         if (!"home".equals(page)
                 && mx >= screenX + 5 && mx <= screenX + 66
                 && my >= screenY + 27 && my <= screenY + 58) {
@@ -623,16 +730,22 @@ public final class PhoneScreen extends Screen {
             return true;
         }
 
+        if (isBrowserPage() && isInsideBrowser(mx, my)) {
+            BrowserManager.mousePress(page, browserPixelX(mx), browserPixelY(my), click.button());
+            return true;
+        }
+
         if ("home".equals(page)) {
-            int tileW = (screenW - 26) / 3;
+            int columns = 4;
+            int tileW = (screenW - 22) / columns;
             int tileH = 65;
-            int startX = screenX + 8;
+            int startX = screenX + 5;
             int startY = screenY + 110;
             if (my >= startY && my < startY + tileH * 4) {
                 int col = (mx - startX) / tileW;
                 int row = (my - startY) / tileH;
-                int index = row * 3 + col;
-                if (col >= 0 && col < 3 && row >= 0 && row < 4 && index < APPS.length) {
+                int index = row * columns + col;
+                if (col >= 0 && col < columns && row >= 0 && row < 4 && index < APPS.length) {
                     navigate(APPS[index].toLowerCase());
                     return true;
                 }
@@ -723,6 +836,58 @@ public final class PhoneScreen extends Screen {
     }
 
     @Override
+    public boolean mouseReleased(Click click) {
+        if (isBrowserPage()) {
+            BrowserManager.mouseRelease(page, browserPixelX(click.x()), browserPixelY(click.y()), click.button());
+            return true;
+        }
+        return super.mouseReleased(click);
+    }
+
+    @Override
+    public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+        if (isBrowserPage()) {
+            BrowserManager.mouseDrag(page, browserPixelX(click.x()), browserPixelY(click.y()), click.button());
+            return true;
+        }
+        return super.mouseDragged(click, offsetX, offsetY);
+    }
+
+    @Override
+    public void mouseMoved(double mouseX, double mouseY) {
+        if (isBrowserPage() && isInsideBrowser(mouseX, mouseY)) {
+            BrowserManager.mouseMove(page, browserPixelX(mouseX), browserPixelY(mouseY));
+        }
+        super.mouseMoved(mouseX, mouseY);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (isBrowserPage() && isInsideBrowser(mouseX, mouseY)) {
+            BrowserManager.mouseScroll(page, browserPixelX(mouseX), browserPixelY(mouseY), verticalAmount);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+    }
+
+    @Override
+    public boolean charTyped(CharInput input) {
+        if (isBrowserPage()) {
+            BrowserManager.typeCharacter(page, input.codepoint());
+            return true;
+        }
+        return super.charTyped(input);
+    }
+
+    @Override
+    public void removed() {
+        if (isBrowserPage()) {
+            BrowserManager.setVisible(page, false);
+        }
+        super.removed();
+    }
+
+    @Override
     public boolean keyPressed(KeyInput input) {
         int key = input.key();
         if (key == GLFW.GLFW_KEY_ESCAPE) {
@@ -740,6 +905,14 @@ public final class PhoneScreen extends Screen {
 
         if ("chat".equals(page) && key == GLFW.GLFW_KEY_ENTER) {
             sendMessage();
+            return true;
+        }
+
+        if (isBrowserPage()) {
+            int awtKey = toAwtKey(key);
+            if (awtKey != -1) {
+                BrowserManager.keyPress(page, awtKey, 0);
+            }
             return true;
         }
 
