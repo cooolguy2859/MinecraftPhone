@@ -8,9 +8,11 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.ActionResult;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
@@ -39,6 +41,21 @@ public final class MinecraftPhoneClient implements ClientModInitializer {
         ));
 
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> BrowserManager.shutdown());
+
+        // /phone enables the offhand phone appearance. Right-click then opens
+        // the phone UI and consumes the interaction so blocks/items do not fire
+        // accidentally while the phone is in use.
+        UseItemCallback.EVENT.register((player, world, hand) -> {
+            MinecraftClient game = MinecraftClient.getInstance();
+            if (world.isClient()
+                    && game.player == player
+                    && PhoneCosmetic.isEnabled()
+                    && game.currentScreen == null) {
+                game.setScreen(new PhoneScreen());
+                return ActionResult.FAIL;
+            }
+            return ActionResult.PASS;
+        });
 
         WorldRenderEvents.END_MAIN.register(context ->
                 PhoneCameraPreview.captureWorldFrame(MinecraftClient.getInstance()));
