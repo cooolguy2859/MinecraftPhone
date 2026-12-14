@@ -239,7 +239,7 @@ public final class BrowserManager {
                 settings.cache_path = cacheDirectory.getAbsolutePath();
                 settings.persist_session_cookies = true;
                 settings.log_severity = CefSettings.LogSeverity.LOGSEVERITY_ERROR;
-                builder.addJcefArgs("--disable-gpu", "--off-screen-rendering-enabled");
+                builder.addJcefArgs("--disable-gpu", "--off-screen-rendering-enabled", "--autoplay-policy=no-user-gesture-required");
                 builder.setAppHandler(new MavenCefAppHandlerAdapter() {
                     @Override
                     public void stateHasChanged(CefApp.CefAppState state) {
