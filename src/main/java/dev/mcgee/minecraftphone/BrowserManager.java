@@ -6,7 +6,6 @@ import net.minecraft.client.MinecraftClient;
 import org.cef.CefApp;
 import org.cef.CefClient;
 import org.cef.CefSettings;
-import org.cef.handler.CefPermissionHandler;
 import org.cef.browser.PhoneHeadlessBrowser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -250,27 +249,8 @@ public final class BrowserManager {
                 status = "Starting browser engine";
                 CefApp app = builder.build();
                 CefClient client = app.createClient();
-                client.addPermissionHandler(new CefPermissionHandler() {
-                    @Override
-                    public boolean onRequestMediaAccessPermission(
-                            org.cef.browser.CefBrowser browser,
-                            org.cef.browser.CefFrame frame,
-                            String requestingUrl,
-                            int requestedPermissions,
-                            org.cef.callback.CefMediaAccessCallback callback) {
-                        if (requestingUrl == null || !requestingUrl.startsWith("https://meet.jit.si/")) {
-                            callback.Cancel();
-                            return true;
-                        }
-                        int allowed = 0;
-                        if (callMicAllowed) allowed |= 1;
-                        if (callCameraAllowed) allowed |= 2;
-                        int granted = requestedPermissions & allowed;
-                        if (granted == requestedPermissions && granted != 0) callback.Continue(granted);
-                        else callback.cancel();
-                        return true;
-                    }
-                });
+                // JCEF Maven bundle used here does not expose the media-permission handler API.
+                // Jitsi will request permissions through its own browser UI when supported by the runtime.
                 cefApp = app;
                 cefClient = client;
                 progress = 100;
