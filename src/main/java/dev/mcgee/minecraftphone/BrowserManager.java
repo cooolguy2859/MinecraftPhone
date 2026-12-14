@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -68,46 +69,64 @@ public final class BrowserManager {
 
     public static synchronized String startCall(String room) {
         callRoom = room;
-        callMicAllowed = false;
-        callCameraAllowed = false;
         REQUESTED.add("call");
         ensureStarted();
         createRequestedSessions();
         return "https://meet.jit.si/" + room;
     }
 
+    /** Stores the user's explicit choices before a call browser is created. */
     public static void setCallPermissions(boolean microphone, boolean camera) {
         callMicAllowed = microphone;
         callCameraAllowed = camera;
-        BrowserSession session = SESSIONS.get("call");
-        if (session == null) return;
+    }
 
-        // Drive the in-room Jitsi controls from the phone's own permission buttons.
-        // The browser still uses its real media-permission policy; this only clicks
-        // the corresponding conference controls after the user opts in.
-        String script = """
-                (() => {
-                  const buttons = [...document.querySelectorAll('button,[role="button"]')];
-                  const label = e => ((e.getAttribute('aria-label') || '') + ' '
-                    + (e.getAttribute('data-testid') || '') + ' '
-                    + (e.innerText || '')).toLowerCase().replace(/\\s+/g, ' ').trim();
-                  const mic = buttons.find(e => /microphone|\\bunmute\\b|\\bmute\\b/.test(label(e)));
-                  if (mic) {
-                    const state = label(mic);
-                    const isMuted = /unmute/.test(state);
-                    if (isMuted !== %s) mic.click();
-                  }
-                  const cam = buttons.find(e => /camera|video/.test(label(e)));
-                  if (cam) {
-                    const state = label(cam);
-                    const isCameraOn = /stop camera|turn off camera|camera on/.test(state);
-                    const isCameraOff = /start camera|turn on camera|camera off/.test(state);
-                    if (%s && isCameraOff) cam.click();
-                    if (!%s && isCameraOn) cam.click();
-                  }
-                })();
-                """.formatted(Boolean.toString(!microphone), Boolean.toString(camera), Boolean.toString(camera));
-        session.browser().executeJavaScript(script, "https://meet.jit.si/", 0);
+    /**
+     * Grants or blocks microphone/camera only for the Jitsi origin. This runs from
+     * CefLifeSpanHandler.onAfterCreated, which is the CEF browser UI thread required
+     * by CefRequestContext.setPreference. No global media permission switch is used.
+     */
+    private static void applyCallMediaPermissions(org.cef.browser.CefRequestContext requestContext) {
+        applySiteMediaPermission(requestContext, "media_stream_mic", callMicAllowed);
+        applySiteMediaPermission(requestContext, "media_stream_camera", callCameraAllowed);
+    }
+
+    private static void applySiteMediaPermission(
+            org.cef.browser.CefRequestContext requestContext,
+            String preferenceSuffix,
+            boolean allowed
+    ) {
+        String preferenceName = "profile.content_settings.exceptions." + preferenceSuffix;
+        if (!requestContext.canSetPreference(preferenceName)) {
+            LOGGER.warn("CEF cannot update the {} permission preference", preferenceSuffix);
+            return;
+        }
+
+        Map<String, Object> entries = new HashMap<>();
+        Object existing = requestContext.getPreference(preferenceName);
+        if (existing instanceof Map<?, ?> current) {
+            for (Map.Entry<?, ?> entry : current.entrySet()) {
+                if (entry.getKey() instanceof String key) {
+                    entries.put(key, entry.getValue());
+                }
+            }
+        }
+
+        // Chromium stores per-origin permission exceptions under the exact origin
+        // pattern. Do not change the defaults or permissions for any other website.
+        long windowsEpochMicros = (System.currentTimeMillis() + 11_644_473_600_000L) * 1_000L;
+        Map<String, Object> permission = new HashMap<>();
+        permission.put("setting", allowed ? 1 : 2); // 1 = allow, 2 = block
+        permission.put("last_modified", Long.toString(windowsEpochMicros));
+        permission.put("last_used", Long.toString(windowsEpochMicros));
+        entries.put("https://meet.jit.si:443,*", permission);
+
+        String error = requestContext.setPreference(preferenceName, entries);
+        if (error != null) {
+            LOGGER.warn("Could not set Jitsi {} permission: {}", preferenceSuffix, error);
+        } else {
+            LOGGER.info("Jitsi {} permission {}", preferenceSuffix, allowed ? "allowed" : "blocked");
+        }
     }
 
     public static void stopCall() {
@@ -274,6 +293,16 @@ public final class BrowserManager {
                 status = "Starting browser engine";
                 CefApp app = builder.build();
                 CefClient client = app.createClient();
+                client.addLifeSpanHandler(new org.cef.handler.CefLifeSpanHandlerAdapter() {
+                    @Override
+                    public void onAfterCreated(org.cef.browser.CefBrowser browser) {
+                        String url = browser.getURL();
+                        if (url != null && url.startsWith("https://meet.jit.si/")) {
+                            applyCallMediaPermissions(browser.getRequestContext());
+                        }
+                    }
+                });
+
                 client.addLoadHandler(new org.cef.handler.CefLoadHandlerAdapter() {
                     @Override
                     public void onLoadEnd(org.cef.browser.CefBrowser browser,
