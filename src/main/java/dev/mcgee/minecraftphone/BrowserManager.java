@@ -307,6 +307,26 @@ public final class BrowserManager {
                 CefClient client = app.createClient();
                 client.addLifeSpanHandler(new org.cef.handler.CefLifeSpanHandlerAdapter() {
                     @Override
+                    public boolean onBeforePopup(org.cef.browser.CefBrowser browser,
+                                                 org.cef.browser.CefFrame frame,
+                                                 String targetUrl,
+                                                 String targetFrameName) {
+                        // Do not let website links spawn a desktop window. Reuse the
+                        // phone's current embedded tab for normal HTTP(S) destinations.
+                        if (targetUrl != null
+                                && (targetUrl.startsWith("https://") || targetUrl.startsWith("http://"))) {
+                            BROWSER_THREAD.execute(() -> {
+                                try {
+                                    browser.loadURL(targetUrl);
+                                } catch (Throwable throwable) {
+                                    LOGGER.warn("Could not route a popup link into the phone tab", throwable);
+                                }
+                            });
+                        }
+                        return true;
+                    }
+
+                    @Override
                     public void onAfterCreated(org.cef.browser.CefBrowser browser) {
                         String url = browser.getURL();
                         if (url != null && url.startsWith("https://meet.jit.si/")) {
