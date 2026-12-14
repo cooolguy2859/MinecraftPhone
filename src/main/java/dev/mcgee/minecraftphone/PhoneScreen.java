@@ -70,6 +70,7 @@ public final class PhoneScreen extends Screen {
     private final String targetPlayer;
     private EditBoxWidget composer;
     private EditBoxWidget notesBox;
+    private EditBoxWidget callRoomBox;
 
     private int phoneX;
     private int phoneY;
@@ -126,6 +127,18 @@ public final class PhoneScreen extends Screen {
                     .build(textRenderer, screenW - 24, 126, Text.empty());
             notesBox.setMaxLength(2000);
             addDrawableChild(notesBox);
+        }
+
+        if ("join_call".equals(page)) {
+            callRoomBox = EditBoxWidget.builder()
+                    .x(screenX + 12)
+                    .y(screenY + 112)
+                    .placeholder(Text.literal("MinecraftPhone-..."))
+                    .textColor(0xFF202536)
+                    .hasBackground(true)
+                    .build(textRenderer, screenW - 24, 27, Text.empty());
+            callRoomBox.setMaxLength(80);
+            addDrawableChild(callRoomBox);
         }
     }
 
@@ -218,6 +231,7 @@ public final class PhoneScreen extends Screen {
             case "calls" -> drawPlayerPicker(context, "Calls", "Choose a player to open the call screen.");
             case "chat" -> drawChat(context);
             case "active_call" -> drawActiveCall(context);
+            case "join_call" -> drawJoinCall(context);
             case "gallery" -> drawGallery(context);
             case "camera" -> drawCamera(context);
             case "music" -> drawMusic(context);
@@ -417,6 +431,8 @@ public final class PhoneScreen extends Screen {
         drawPill(context, callCameraAllowed ? "Camera access: ON" : "Camera access: OFF",
                 screenX + 20 + accessHalf, screenY + 344, accessHalf, 25,
                 callCameraAllowed ? 0xFF267B52 : 0xFF34445B);
+        drawPill(context, "Join Room", screenX + 14, screenY + 374,
+                screenW - 28, 26, 0xFF5B4693);
 
         int totalPeople = 1 + selectedCallPlayers.size();
         String startLabel = selectedCallMode.equals("facetime")
@@ -428,6 +444,28 @@ public final class PhoneScreen extends Screen {
         context.drawCenteredTextWithShadow(textRenderer,
                 "Group calls support up to 3 people.",
                 screenX + screenW / 2, screenY + screenH - 25, 0xFF94A7BF);
+    }
+
+    private void drawJoinCall(DrawContext context) {
+        context.drawTextWithShadow(textRenderer, "Enter the room code from the caller.",
+                screenX + 12, screenY + 74, 0xFFFFFFFF);
+        context.drawTextWithShadow(textRenderer, "Room codes keep the call inside Minecraft.",
+                screenX + 12, screenY + 94, 0xFFB9C5D8);
+
+        drawPill(context, "Join Call", screenX + 14, screenY + 153,
+                screenW - 28, 29, 0xFF247BBD);
+
+        int half = (screenW - 34) / 2;
+        drawPill(context, callMicAllowed ? "Mic access: ON" : "Mic access: OFF",
+                screenX + 14, screenY + 203, half, 26,
+                callMicAllowed ? 0xFF267B52 : 0xFF34445B);
+        drawPill(context, callCameraAllowed ? "Camera access: ON" : "Camera access: OFF",
+                screenX + 20 + half, screenY + 203, half, 26,
+                callCameraAllowed ? 0xFF267B52 : 0xFF34445B);
+
+        context.drawCenteredTextWithShadow(textRenderer,
+                "Microphone and camera are off unless you enable them.",
+                screenX + screenW / 2, screenY + 249, 0xFF91A4BE);
     }
 
     private void drawActiveCall(DrawContext context) {
@@ -786,6 +824,7 @@ public final class PhoneScreen extends Screen {
             case "contacts" -> "Contacts";
             case "calls" -> "Calls";
             case "active_call" -> "facetime".equals(selectedCallMode) ? "FaceTime" : "Voice Call";
+            case "join_call" -> "Join Room";
             case "chat" -> "Message";
             case "gallery" -> "Gallery";
             case "camera" -> "Camera";
@@ -948,6 +987,12 @@ public final class PhoneScreen extends Screen {
                 }
             }
 
+            if (my >= screenY + 374 && my <= screenY + 400
+                    && mx >= screenX + 14 && mx <= screenX + screenW - 14) {
+                navigate("join_call");
+                return true;
+            }
+
             int startButtonY = screenY + screenH - 61;
             if (my >= startButtonY && my <= startButtonY + 30) {
                 if (!selectedCallPlayers.isEmpty()) {
@@ -976,6 +1021,36 @@ public final class PhoneScreen extends Screen {
                     selectedCallPlayers.remove(name);
                 } else if (selectedCallPlayers.size() < 2) {
                     selectedCallPlayers.add(name);
+                }
+                return true;
+            }
+        }
+
+        if ("join_call".equals(page)) {
+            int accessHalf = (screenW - 34) / 2;
+            int accessY = screenY + 203;
+            if (my >= accessY && my <= accessY + 26) {
+                if (mx >= screenX + 14 && mx <= screenX + 14 + accessHalf) {
+                    callMicAllowed = !callMicAllowed;
+                    return true;
+                }
+                if (mx >= screenX + 20 + accessHalf && mx <= screenX + screenW - 14) {
+                    callCameraAllowed = !callCameraAllowed;
+                    return true;
+                }
+            }
+
+            if (my >= screenY + 153 && my <= screenY + 182
+                    && mx >= screenX + 14 && mx <= screenX + screenW - 14) {
+                String room = callRoomBox == null ? "" : callRoomBox.getText().trim();
+                room = room.replaceAll("[^A-Za-z0-9_-]", "");
+                if (!room.isEmpty()) {
+                    activeCallRoom = room;
+                    BrowserManager.setCallPermissions(callMicAllowed, callCameraAllowed);
+                    BrowserManager.startCall(activeCallRoom);
+                    client.setScreen(new PhoneScreen("active_call", "Joined room"));
+                } else if (client.player != null) {
+                    client.player.sendMessage(Text.literal("Enter a call room code first."), true);
                 }
                 return true;
             }
