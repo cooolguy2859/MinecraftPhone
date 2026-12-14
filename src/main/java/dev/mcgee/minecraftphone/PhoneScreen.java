@@ -60,6 +60,7 @@ public final class PhoneScreen extends Screen {
     private static boolean musicPlaying;
     private static String selectedCallMode = "facetime";
     private static final List<String> selectedCallPlayers = new ArrayList<>();
+    private static String activeCallRoom;
 
     private String page;
     private final String targetPlayer;
@@ -96,6 +97,7 @@ public final class PhoneScreen extends Screen {
         if (isBrowserPage()) {
             BrowserManager.open(page, client.runDirectory);
         }
+        if ("active_call".equals(page)) BrowserManager.open("call", client.runDirectory);
 
         if ("chat".equals(page)) {
             composer = EditBoxWidget.builder()
@@ -890,8 +892,14 @@ public final class PhoneScreen extends Screen {
             int startButtonY = screenY + screenH - 61;
             if (my >= startButtonY && my <= startButtonY + 30) {
                 if (!selectedCallPlayers.isEmpty()) {
-                    client.setScreen(new PhoneScreen("active_call",
-                            String.join(", ", selectedCallPlayers)));
+                    activeCallRoom = "MinecraftPhone-" + java.util.UUID.randomUUID().toString().replace("-", "");
+                    String invite = BrowserManager.startCall(activeCallRoom);
+                    if (client.getNetworkHandler() != null) {
+                        for (String playerName : selectedCallPlayers) {
+                            client.getNetworkHandler().sendChatCommand("msg " + playerName + " Join my Minecraft Phone call: " + invite);
+                        }
+                    }
+                    client.setScreen(new PhoneScreen("active_call", String.join(", ", selectedCallPlayers)));
                 }
                 return true;
             }
