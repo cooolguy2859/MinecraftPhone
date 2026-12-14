@@ -51,9 +51,9 @@ public final class PhoneCameraPreview {
             ScreenshotRecorder.takeScreenshot(framebuffer, DOWNSCALE_FACTOR, image -> {
                 client.execute(() -> uploadFrame(client, image));
             });
-        } catch (Throwable throwable) {
+        } catch (RuntimeException exception) {
             CAPTURE_PENDING.set(false);
-            throw throwable;
+            throw exception;
         }
     }
 
