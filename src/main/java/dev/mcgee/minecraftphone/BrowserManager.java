@@ -26,6 +26,10 @@ public final class BrowserManager {
     // CSS viewport dimensions; rendered at 2x by PhoneHeadlessBrowser.
     public static final int VIEW_WIDTH = 360;
     public static final int VIEW_HEIGHT = 588;
+    // Jitsi's call UI needs a slightly wider CSS viewport because its in-call
+    // controls and participant tiles are laid out differently from social feeds.
+    public static final int CALL_VIEW_WIDTH = 336;
+    public static final int CALL_VIEW_HEIGHT = 396;
 
     private static final String MOBILE_USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 "
@@ -148,6 +152,14 @@ public final class BrowserManager {
 
     public static BrowserSession getSession(String app) {
         return SESSIONS.get(app);
+    }
+
+    public static int viewWidth(String app) {
+        return "call".equals(app) ? CALL_VIEW_WIDTH : VIEW_WIDTH;
+    }
+
+    public static int viewHeight(String app) {
+        return "call".equals(app) ? CALL_VIEW_HEIGHT : VIEW_HEIGHT;
     }
 
     public static String getStatus() {
@@ -422,7 +434,7 @@ public final class BrowserManager {
                 try {
                     PhoneBrowserTexture texture = new PhoneBrowserTexture(app);
                     PhoneHeadlessBrowser browser = new PhoneHeadlessBrowser(
-                            client, url, VIEW_WIDTH, VIEW_HEIGHT, texture::pushFrame);
+                            client, url, viewWidth(app), viewHeight(app), texture::pushFrame);
                     browser.createImmediately();
                     browser.setWindowVisibility(true);
                     browser.setFocus(true);
