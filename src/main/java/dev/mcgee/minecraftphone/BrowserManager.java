@@ -10,9 +10,7 @@ import org.cef.browser.PhoneHeadlessBrowser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.awt.Desktop;
 import java.io.File;
-import java.net.URI;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -24,8 +22,13 @@ import java.util.concurrent.Executors;
  * Cookies and web storage are stored in .minecraft/minecraftphone/browser-profile.
  */
 public final class BrowserManager {
-    public static final int VIEW_WIDTH = 480;
-    public static final int VIEW_HEIGHT = 900;
+    // CSS viewport dimensions; rendered at 2x by PhoneHeadlessBrowser.
+    public static final int VIEW_WIDTH = 360;
+    public static final int VIEW_HEIGHT = 588;
+
+    private static final String MOBILE_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 "
+                    + "(KHTML, like Gecko) Chrome/152.0.0.0 Mobile Safari/537.36";
 
     private static final Logger LOGGER = LoggerFactory.getLogger("minecraftphone-browser");
     private static final ExecutorService BROWSER_THREAD = Executors.newSingleThreadExecutor(runnable -> {
@@ -155,19 +158,6 @@ public final class BrowserManager {
         if (session != null) session.browser().typeCodePoint(codePoint);
     }
 
-    public static void openExternal(String app) {
-        String url = "tiktok".equals(app) ? "https://www.tiktok.com/foryou"
-                : "https://www.youtube.com/";
-        try {
-            if (!Desktop.isDesktopSupported()) {
-                throw new UnsupportedOperationException("This system has no default desktop browser handler");
-            }
-            Desktop.getDesktop().browse(URI.create(url));
-        } catch (Exception exception) {
-            LOGGER.warn("Could not open {} in the default browser", app, exception);
-        }
-    }
-
     public static void navigateBack(String app) {
         BrowserSession session = SESSIONS.get(app);
         if (session != null && session.browser().canGoBack()) session.browser().goBack();
@@ -238,7 +228,13 @@ public final class BrowserManager {
                 settings.cache_path = cacheDirectory.getAbsolutePath();
                 settings.persist_session_cookies = true;
                 settings.log_severity = CefSettings.LogSeverity.LOGSEVERITY_ERROR;
-                builder.addJcefArgs("--disable-gpu", "--off-screen-rendering-enabled", "--autoplay-policy=no-user-gesture-required");
+                builder.addJcefArgs(
+                        "--disable-gpu",
+                        "--off-screen-rendering-enabled",
+                        "--autoplay-policy=no-user-gesture-required",
+                        "--user-agent=" + MOBILE_USER_AGENT,
+                        "--touch-events=enabled"
+                );
                 builder.setAppHandler(new MavenCefAppHandlerAdapter() {
                     @Override
                     public void stateHasChanged(CefApp.CefAppState state) {
@@ -249,8 +245,34 @@ public final class BrowserManager {
                 status = "Starting browser engine";
                 CefApp app = builder.build();
                 CefClient client = app.createClient();
-                // JCEF Maven bundle used here does not expose the media-permission handler API.
-                // Jitsi will request permissions through its own browser UI when supported by the runtime.
+                client.addLoadHandler(new org.cef.handler.CefLoadHandlerAdapter() {
+                    @Override
+                    public void onLoadEnd(org.cef.browser.CefBrowser browser,
+                                          org.cef.browser.CefFrame frame,
+                                          int httpStatusCode) {
+                        if (!frame.isMain()) return;
+                        String script = """
+                                (() => {
+                                  try {
+                                    let meta = document.querySelector('meta[name="viewport"]');
+                                    if (!meta) {
+                                      meta = document.createElement('meta');
+                                      meta.name = 'viewport';
+                                      document.head.appendChild(meta);
+                                    }
+                                    meta.content = 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover';
+                                    document.documentElement.style.maxWidth = '100vw';
+                                    document.documentElement.style.overflowX = 'hidden';
+                                    if (document.body) {
+                                      document.body.style.maxWidth = '100vw';
+                                      document.body.style.overflowX = 'hidden';
+                                    }
+                                  } catch (ignored) {}
+                                })();
+                                """;
+                        browser.executeJavaScript(script, frame.getURL(), 0);
+                    }
+                });
                 cefApp = app;
                 cefClient = client;
                 progress = 100;
@@ -274,9 +296,14 @@ public final class BrowserManager {
         for (String app : REQUESTED) {
             if (!isSupportedApp(app) || SESSIONS.containsKey(app)) continue;
             String url = "tiktok".equals(app) ? "https://www.tiktok.com/foryou"
-                    : "youtube".equals(app) ? "https://www.youtube.com/"
+                    : "youtube".equals(app) ? "https://m.youtube.com/"
                     : "https://meet.jit.si/" + (callRoom == null ? "MinecraftPhoneCall" : callRoom)
-                    + "#config.prejoinConfig.enabled=true&config.startWithAudioMuted=true&config.startWithVideoMuted=true";
+                    + "#config.prejoinConfig.enabled=false"
+                    + "&config.disableDeepLinking=true"
+                    + "&config.enableWelcomePage=false"
+                    + "&config.startWithAudioMuted=true"
+                    + "&config.startWithVideoMuted=true"
+                    + "&config.toolbarButtons=%5B%22microphone%22%2C%22camera%22%2C%22hangup%22%2C%22chat%22%5D";
             BROWSER_THREAD.execute(() -> {
                 if (SESSIONS.containsKey(app)) return;
                 try {
