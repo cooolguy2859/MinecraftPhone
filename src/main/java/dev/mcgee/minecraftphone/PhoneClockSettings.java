@@ -18,6 +18,7 @@ public final class PhoneClockSettings {
     };
     private static boolean use24Hour = true;
     private static int zoneIndex;
+    private static long offsetMinutes;
     private static boolean loaded;
 
     private PhoneClockSettings() {}
@@ -35,6 +36,7 @@ public final class PhoneClockSettings {
             for (int i = 0; i < ZONES.length; i++) {
                 if (ZONES[i].equals(zone)) zoneIndex = i;
             }
+            offsetMinutes = Long.parseLong(properties.getProperty("clock.offsetMinutes", "0"));
         } catch (Exception ignored) {
         }
     }
@@ -53,12 +55,13 @@ public final class PhoneClockSettings {
     public static synchronized String time() {
         load();
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern(use24Hour ? "HH:mm" : "h:mm a");
-        return ZonedDateTime.now(zone()).format(formatter);
+        return ZonedDateTime.now(zone()).plusMinutes(offsetMinutes).format(formatter);
     }
 
     public static synchronized String date() {
         load();
-        return ZonedDateTime.now(zone()).format(DateTimeFormatter.ofPattern("EEEE, MMMM d"));
+        return ZonedDateTime.now(zone()).plusMinutes(offsetMinutes)
+                .format(DateTimeFormatter.ofPattern("EEEE, MMMM d"));
     }
 
     public static synchronized String zoneLabel() {
@@ -83,10 +86,33 @@ public final class PhoneClockSettings {
         save();
     }
 
+    public static synchronized String offsetLabel() {
+        load();
+        if (offsetMinutes == 0) return "Device time";
+        long hours = offsetMinutes / 60;
+        long minutes = Math.abs(offsetMinutes % 60);
+        String sign = offsetMinutes > 0 ? "+" : "-";
+        return sign + Math.abs(hours) + "h " + minutes + "m";
+    }
+
+    public static synchronized void adjustMinutes(long delta) {
+        load();
+        offsetMinutes = Math.max(-7L * 24L * 60L,
+                Math.min(7L * 24L * 60L, offsetMinutes + delta));
+        save();
+    }
+
+    public static synchronized void resetOffset() {
+        load();
+        offsetMinutes = 0;
+        save();
+    }
+
     private static void save() {
         Properties properties = new Properties();
         properties.setProperty("clock.24hour", Boolean.toString(use24Hour));
         properties.setProperty("clock.zone", ZONES[zoneIndex]);
+        properties.setProperty("clock.offsetMinutes", Long.toString(offsetMinutes));
         try (FileOutputStream output = new FileOutputStream(settingsFile())) {
             properties.store(output, "Minecraft Phone settings");
         } catch (Exception ignored) {
