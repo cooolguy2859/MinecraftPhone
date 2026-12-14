@@ -410,6 +410,14 @@ public final class PhoneScreen extends Screen {
             }
         }
 
+        int accessHalf = (screenW - 34) / 2;
+        drawPill(context, callMicAllowed ? "Mic access: ON" : "Mic access: OFF",
+                screenX + 14, screenY + 344, accessHalf, 25,
+                callMicAllowed ? 0xFF267B52 : 0xFF34445B);
+        drawPill(context, callCameraAllowed ? "Camera access: ON" : "Camera access: OFF",
+                screenX + 20 + accessHalf, screenY + 344, accessHalf, 25,
+                callCameraAllowed ? 0xFF267B52 : 0xFF34445B);
+
         int totalPeople = 1 + selectedCallPlayers.size();
         String startLabel = selectedCallMode.equals("facetime")
                 ? "Start FaceTime (" + totalPeople + ")"
@@ -428,10 +436,10 @@ public final class PhoneScreen extends Screen {
                 screenX + screenW / 2, screenY + 68, 0xFFFFFFFF);
         BrowserManager.BrowserSession session = BrowserManager.getSession("call");
         int x = screenX + 8;
-        drawPill(context, callMicAllowed ? "Mic allowed" : "Allow mic",
+        drawPill(context, callMicAllowed ? "Mic access: ON" : "Mic access: OFF",
                 screenX + 10, screenY + 78, (screenW - 26) / 2, 22,
                 callMicAllowed ? 0xFF267B52 : 0xFF34445B);
-        drawPill(context, callCameraAllowed ? "Camera allowed" : "Allow camera",
+        drawPill(context, callCameraAllowed ? "Camera access: ON" : "Camera access: OFF",
                 screenX + 16 + (screenW - 26) / 2, screenY + 78,
                 (screenW - 26) / 2, 22,
                 callCameraAllowed ? 0xFF267B52 : 0xFF34445B);
@@ -927,17 +935,30 @@ public final class PhoneScreen extends Screen {
                 }
             }
 
+            int accessY = screenY + 344;
+            int accessHalf = (screenW - 34) / 2;
+            if (my >= accessY && my <= accessY + 25) {
+                if (mx >= screenX + 14 && mx <= screenX + 14 + accessHalf) {
+                    callMicAllowed = !callMicAllowed;
+                    return true;
+                }
+                if (mx >= screenX + 20 + accessHalf && mx <= screenX + screenW - 14) {
+                    callCameraAllowed = !callCameraAllowed;
+                    return true;
+                }
+            }
+
             int startButtonY = screenY + screenH - 61;
             if (my >= startButtonY && my <= startButtonY + 30) {
                 if (!selectedCallPlayers.isEmpty()) {
                     activeCallRoom = "MinecraftPhone-" + java.util.UUID.randomUUID().toString().replace("-", "");
-                    callMicAllowed = false;
-                    callCameraAllowed = false;
-                    BrowserManager.setCallPermissions(false, false);
+                    BrowserManager.setCallPermissions(callMicAllowed, callCameraAllowed);
                     String invite = BrowserManager.startCall(activeCallRoom);
+                    String roomMessage = "MinecraftPhone call room: " + activeCallRoom
+                            + ". Open Phone > Calls > Join Room and enter this code.";
                     if (client.getNetworkHandler() != null) {
                         for (String playerName : selectedCallPlayers) {
-                            client.getNetworkHandler().sendChatCommand("msg " + playerName + " Join my Minecraft Phone call: " + invite);
+                            client.getNetworkHandler().sendChatCommand("msg " + playerName + " " + roomMessage);
                         }
                     }
                     client.setScreen(new PhoneScreen("active_call", String.join(", ", selectedCallPlayers)));
@@ -980,19 +1001,6 @@ public final class PhoneScreen extends Screen {
         }
 
         if ("active_call".equals(page)) {
-            int half = (screenW - 26) / 2;
-            if (my >= screenY + 76 && my <= screenY + 102) {
-                if (mx >= screenX + 10 && mx <= screenX + 10 + half) {
-                    callMicAllowed = !callMicAllowed;
-                    BrowserManager.setCallPermissions(callMicAllowed, callCameraAllowed);
-                    return true;
-                }
-                if (mx >= screenX + 16 + half && mx <= screenX + screenW - 10) {
-                    callCameraAllowed = !callCameraAllowed;
-                    BrowserManager.setCallPermissions(callMicAllowed, callCameraAllowed);
-                    return true;
-                }
-            }
             if (my >= screenY + screenH - 62 && my <= screenY + screenH - 25) {
                 callMicAllowed = false;
                 callCameraAllowed = false;
