@@ -58,6 +58,8 @@ public final class PhoneScreen extends Screen {
     private static int selectedCase;
     private static int selectedWallpaper;
     private static boolean musicPlaying;
+    private static String selectedCallMode = "facetime";
+    private static final List<String> selectedCallPlayers = new ArrayList<>();
 
     private String page;
     private final String targetPlayer;
@@ -280,6 +282,11 @@ public final class PhoneScreen extends Screen {
     }
 
     private void drawPlayerPicker(DrawContext context, String title, String subtitle) {
+        if ("Calls".equals(title)) {
+            drawCallPicker(context);
+            return;
+        }
+
         context.drawTextWithShadow(textRenderer, subtitle, screenX + 12,
                 screenY + 69, 0xFFB9C5D8);
         List<String> names = onlinePlayers();
@@ -330,18 +337,115 @@ public final class PhoneScreen extends Screen {
                 screenX + 12, screenY + screenH - 65, 0xFF9BAFC9);
     }
 
+    private void drawCallPicker(DrawContext context) {
+        context.drawTextWithShadow(textRenderer, "Call type",
+                screenX + 12, screenY + 68, 0xFFFFFFFF);
+        int half = (screenW - 30) / 2;
+        int leftX = screenX + 10;
+        int rightX = leftX + half + 10;
+        int modeY = screenY + 84;
+        drawPill(context, "Voice Call", leftX, modeY, half, 27,
+                "voice".equals(selectedCallMode) ? 0xFF287CC5 : 0xFF26364B);
+        drawPill(context, "FaceTime", rightX, modeY, half, 27,
+                "facetime".equals(selectedCallMode) ? 0xFF287CC5 : 0xFF26364B);
+
+        context.drawTextWithShadow(textRenderer,
+                "Select up to 2 players (3 people total).",
+                screenX + 12, screenY + 120, 0xFFB9C5D8);
+        context.drawTextWithShadow(textRenderer,
+                "You are included automatically.",
+                screenX + 12, screenY + 136, 0xFF899BB3);
+
+        List<String> names = onlinePlayers();
+        int y = screenY + 159;
+        if (names.isEmpty()) {
+            context.drawCenteredTextWithShadow(textRenderer, "No other players online",
+                    screenX + screenW / 2, y + 18, 0xFFE7EAF0);
+        } else {
+            for (int i = 0; i < Math.min(6, names.size()); i++) {
+                String name = names.get(i);
+                boolean selected = selectedCallPlayers.contains(name);
+                context.fill(screenX + 10, y, screenX + screenW - 10, y + 25,
+                        selected ? 0xFF24563E : 0xFF1C2B40);
+                context.fill(screenX + 15, y + 4, screenX + 31, y + 21,
+                        selected ? 0xFF43C783 : 0xFF337BC0);
+                context.drawCenteredTextWithShadow(textRenderer, selected ? "✓" : "+",
+                        screenX + 23, y + 8, 0xFFFFFFFF);
+                context.drawTextWithShadow(textRenderer, trim(name, 20),
+                        screenX + 39, y + 8, 0xFFFFFFFF);
+                context.drawTextWithShadow(textRenderer, selected ? "Added" : "Online",
+                        screenX + screenW - (selected ? 49 : 48), y + 8,
+                        selected ? 0xFF74E5A7 : 0xFF5BDD91);
+                y += 29;
+            }
+        }
+
+        int totalPeople = 1 + selectedCallPlayers.size();
+        String startLabel = selectedCallMode.equals("facetime")
+                ? "Start FaceTime (" + totalPeople + ")"
+                : "Start Voice Call (" + totalPeople + ")";
+        drawPill(context, startLabel, screenX + 14, screenY + screenH - 61,
+                screenW - 28, 30,
+                selectedCallPlayers.isEmpty() ? 0xFF4A5361 : 0xFF247BBD);
+        context.drawCenteredTextWithShadow(textRenderer,
+                "Group calls support up to 3 people.",
+                screenX + screenW / 2, screenY + screenH - 25, 0xFF94A7BF);
+    }
+
     private void drawActiveCall(DrawContext context) {
-        context.drawCenteredTextWithShadow(textRenderer, "☎",
-                screenX + screenW / 2, screenY + 113, 0xFF55D78A);
-        context.drawCenteredTextWithShadow(textRenderer, targetPlayer,
-                screenX + screenW / 2, screenY + 158, 0xFFFFFFFF);
-        context.drawCenteredTextWithShadow(textRenderer, "Call interface preview",
-                screenX + screenW / 2, screenY + 181, 0xFFC5CFDE);
-        context.drawCenteredTextWithShadow(textRenderer, "No voice service is connected.",
-                screenX + screenW / 2, screenY + 218, 0xFFFFD27A);
-        context.drawCenteredTextWithShadow(textRenderer, "A compatible voice integration is needed",
-                screenX + screenW / 2, screenY + 234, 0xFFFFD27A);
-        drawPill(context, "End call", screenX + 52, screenY + screenH - 65,
+        boolean videoCall = "facetime".equals(selectedCallMode);
+        List<String> participants = new ArrayList<>();
+        participants.add("You");
+        participants.addAll(selectedCallPlayers);
+
+        context.drawCenteredTextWithShadow(textRenderer,
+                videoCall ? "FACETIME" : "VOICE CALL",
+                screenX + screenW / 2, screenY + 68, 0xFFFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer,
+                participants.size() + " people • " + trim(String.join(", ", participants), 28),
+                screenX + screenW / 2, screenY + 84, 0xFFB9C5D8);
+
+        if (videoCall) {
+            int tileW = (screenW - 30) / 2;
+            int tileH = 112;
+            int startX = screenX + 10;
+            int startY = screenY + 101;
+            for (int i = 0; i < participants.size(); i++) {
+                int col = i % 2;
+                int row = i / 2;
+                int x = startX + col * (tileW + 10);
+                int y = startY + row * 120;
+                context.fill(x, y, x + tileW, y + tileH, 0xFF17263B);
+                context.fill(x + 5, y + 6, x + tileW - 5, y + 72, 0xFF243D59);
+                context.drawCenteredTextWithShadow(textRenderer, "F5 GAME VIEW",
+                        x + tileW / 2, y + 29, 0xFFE5EAF2);
+                context.drawCenteredTextWithShadow(textRenderer, "Not connected",
+                        x + tileW / 2, y + 48, 0xFFFFD27A);
+                context.drawCenteredTextWithShadow(textRenderer,
+                        trim(participants.get(i), 16),
+                        x + tileW / 2, y + 84, 0xFFFFFFFF);
+            }
+            context.drawCenteredTextWithShadow(textRenderer,
+                    "Waiting for a video connection.",
+                    screenX + screenW / 2, screenY + screenH - 91, 0xFFFFD27A);
+            context.drawCenteredTextWithShadow(textRenderer,
+                    "This client-only build has no camera relay.",
+                    screenX + screenW / 2, screenY + screenH - 75, 0xFFB2BED0);
+        } else {
+            context.drawCenteredTextWithShadow(textRenderer, "☎",
+                    screenX + screenW / 2, screenY + 155, 0xFF55D78A);
+            context.drawCenteredTextWithShadow(textRenderer,
+                    "Voice call layout", screenX + screenW / 2,
+                    screenY + 193, 0xFFFFFFFF);
+            context.drawCenteredTextWithShadow(textRenderer,
+                    "Waiting for an audio connection.",
+                    screenX + screenW / 2, screenY + 218, 0xFFFFD27A);
+            context.drawCenteredTextWithShadow(textRenderer,
+                    "A voice service is not connected yet.",
+                    screenX + screenW / 2, screenY + 236, 0xFFB2BED0);
+        }
+
+        drawPill(context, "End Call", screenX + 52, screenY + screenH - 57,
                 screenW - 104, 30, 0xFFDA3D54);
     }
 
@@ -628,7 +732,8 @@ public final class PhoneScreen extends Screen {
         return switch (page) {
             case "messages" -> "Messages";
             case "contacts" -> "Contacts";
-            case "calls", "active_call" -> "Calls";
+            case "calls" -> "Calls";
+            case "active_call" -> "facetime".equals(selectedCallMode) ? "FaceTime" : "Voice Call";
             case "chat" -> "Message";
             case "gallery" -> "Gallery";
             case "camera" -> "Camera";
@@ -768,18 +873,51 @@ public final class PhoneScreen extends Screen {
             }
         }
 
-        if ("messages".equals(page) || "contacts".equals(page) || "calls".equals(page)) {
+        if ("calls".equals(page)) {
+            int half = (screenW - 30) / 2;
+            int modeY = screenY + 84;
+            if (my >= modeY && my <= modeY + 27) {
+                if (mx >= screenX + 10 && mx <= screenX + 10 + half) {
+                    selectedCallMode = "voice";
+                    return true;
+                }
+                if (mx >= screenX + 20 + half && mx <= screenX + screenW - 10) {
+                    selectedCallMode = "facetime";
+                    return true;
+                }
+            }
+
+            int startButtonY = screenY + screenH - 61;
+            if (my >= startButtonY && my <= startButtonY + 30) {
+                if (!selectedCallPlayers.isEmpty()) {
+                    client.setScreen(new PhoneScreen("active_call",
+                            String.join(", ", selectedCallPlayers)));
+                }
+                return true;
+            }
+
+            List<String> names = onlinePlayers();
+            int rowY = screenY + 159;
+            int index = (my - rowY) / 29;
+            if (my >= rowY && index >= 0 && index < Math.min(6, names.size())
+                    && mx >= screenX + 8 && mx <= screenX + screenW - 8) {
+                String name = names.get(index);
+                if (selectedCallPlayers.contains(name)) {
+                    selectedCallPlayers.remove(name);
+                } else if (selectedCallPlayers.size() < 2) {
+                    selectedCallPlayers.add(name);
+                }
+                return true;
+            }
+        }
+
+        if ("messages".equals(page) || "contacts".equals(page)) {
             List<String> names = onlinePlayers();
             int rowY = screenY + 97;
             int index = (my - rowY) / 34;
             if (index >= 0 && index < Math.min(8, names.size())
                     && my >= rowY && mx >= screenX + 8 && mx <= screenX + screenW - 8) {
-                String name = names.get(index);
-                if ("calls".equals(page)) {
-                    client.setScreen(new PhoneScreen("active_call", name));
-                } else {
-                    openChat(name);
-                }
+                openChat(names.get(index));
                 return true;
             }
         }
@@ -793,7 +931,7 @@ public final class PhoneScreen extends Screen {
         }
 
         if ("active_call".equals(page)
-                && my >= screenY + screenH - 70 && my <= screenY + screenH - 30) {
+                && my >= screenY + screenH - 62 && my <= screenY + screenH - 25) {
             navigate("calls");
             return true;
         }
