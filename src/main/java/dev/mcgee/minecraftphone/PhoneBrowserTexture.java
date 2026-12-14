@@ -7,6 +7,8 @@ import net.minecraft.util.Identifier;
 
 /**
  * Transfers Chromium's BGRA frames to a Minecraft dynamic texture.
+ * The actual frame dimensions are tracked independently from the CSS viewport
+ * because high-density OSR rendering produces more pixels than CSS points.
  */
 public final class PhoneBrowserTexture {
     private final Identifier id;
@@ -15,6 +17,8 @@ public final class PhoneBrowserTexture {
     private byte[] pendingFrame;
     private int frameWidth;
     private int frameHeight;
+    private volatile int textureWidth;
+    private volatile int textureHeight;
     private boolean dirty;
     private NativeImageBackedTexture texture;
 
@@ -30,8 +34,17 @@ public final class PhoneBrowserTexture {
         return texture != null;
     }
 
+    public int width() {
+        return textureWidth;
+    }
+
+    public int height() {
+        return textureHeight;
+    }
+
     public void pushFrame(byte[] bgra, int width, int height) {
-        if (bgra == null || width <= 0 || height <= 0 || bgra.length < width * height * 4) return;
+        if (bgra == null || width <= 0 || height <= 0
+                || (long) bgra.length < (long) width * height * 4L) return;
         synchronized (frameLock) {
             pendingFrame = bgra.clone();
             frameWidth = width;
@@ -67,7 +80,6 @@ public final class PhoneBrowserTexture {
         NativeImage image = texture.getImage();
         if (image == null) return;
 
-        // CEF supplies BGRA bytes; NativeImage expects ARGB integer colors.
         int pixels = width * height;
         for (int index = 0; index < pixels; index++) {
             int offset = index * 4;
@@ -78,6 +90,8 @@ public final class PhoneBrowserTexture {
             int argb = (alpha << 24) | (red << 16) | (green << 8) | blue;
             image.setColorArgb(index % width, index / width, argb);
         }
+        textureWidth = width;
+        textureHeight = height;
         texture.upload();
     }
 }
