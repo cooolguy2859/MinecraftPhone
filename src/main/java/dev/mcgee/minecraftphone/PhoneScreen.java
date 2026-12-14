@@ -272,6 +272,8 @@ public final class PhoneScreen extends Screen {
         context.drawCenteredTextWithShadow(textRenderer, title,
                 screenX + screenW / 2, screenY + 39, 0xFFFFFFFF);
         if (isBrowserPage()) {
+            drawPill(context, "↗", screenX + screenW - 66, screenY + 30,
+                    25, 25, 0xFF263A54);
             drawPill(context, "↻", screenX + screenW - 36, screenY + 30,
                     25, 25, 0xFF263A54);
         }
@@ -706,6 +708,13 @@ public final class PhoneScreen extends Screen {
         }
 
         // Back button.
+        if (isBrowserPage()
+                && mx >= screenX + screenW - 72 && mx <= screenX + screenW - 43
+                && my >= screenY + 27 && my <= screenY + 58) {
+            BrowserManager.openExternal(page);
+            return true;
+        }
+
         if (isBrowserPage()
                 && mx >= screenX + screenW - 42 && mx <= screenX + screenW - 7
                 && my >= screenY + 27 && my <= screenY + 58) {
