@@ -338,9 +338,9 @@ public final class PhoneScreen extends Screen {
         context.fill(screenX + 10, top, screenX + screenW - 10,
                 bottom, 0xFF264B76);
         context.fill(screenX + 10, top + (bottom - top) / 2,
-                screenX + screenW - 10, top + (bottom - top) / 2 + 2, 0x557FFFFFFF);
+                screenX + screenW - 10, top + (bottom - top) / 2 + 2, 0x55FFFFFF);
         context.fill(screenX + screenW / 2 - 1, top,
-                screenX + screenW / 2 + 1, bottom, 0x557FFFFFFF);
+                screenX + screenW / 2 + 1, bottom, 0x55FFFFFF);
         context.drawCenteredTextWithShadow(textRenderer, "Aim your game view",
                 screenX + screenW / 2, top + 15, 0xFFFFFFFF);
         drawPill(context, "Capture screenshot", screenX + 20,
