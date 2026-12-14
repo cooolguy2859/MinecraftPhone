@@ -3,7 +3,7 @@
   "id": "minecraftphone",
   "version": "${version}",
   "name": "Minecraft Phone",
-  "description": "An iPhone-inspired smartphone interface with contacts, server messages, camera screenshots, gallery, cases and mini-games.",
+  "description": "An iPhone-inspired smartphone interface with contacts, server messages, camera, gallery, mini-games, TikTok and YouTube web apps.",
   "authors": ["mcgee"],
   "contact": {
     "sources": "https://github.com/cooolguy2859/MinecraftPhone"
