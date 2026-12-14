@@ -552,9 +552,9 @@ public final class PhoneScreen extends Screen {
         if (client.getNetworkHandler() == null) return List.of();
         return client.getNetworkHandler().getPlayerList().stream()
                 .map(PlayerListEntry::getProfile)
-                .map(profile -> profile.getName())
+                .map(profile -> profile.name())
                 .filter(name -> client.player == null || !name.equalsIgnoreCase(
-                        client.player.getGameProfile().getName()))
+                        client.player.getName().getString()))
                 .sorted(String.CASE_INSENSITIVE_ORDER)
                 .toList();
     }
