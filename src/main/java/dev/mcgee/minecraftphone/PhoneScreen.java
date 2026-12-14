@@ -585,20 +585,17 @@ public final class PhoneScreen extends Screen {
                 "FACETIME / VOICE CALL",
                 screenX + screenW / 2, screenY + 68, 0xFFFFFFFF);
         context.drawCenteredTextWithShadow(textRenderer,
-                activeCallRoom == null ? "Private call room" : "Room: " + trim(activeCallRoom, 27),
-                screenX + screenW / 2, screenY + 93, 0xFF9DB8D8);
+                activeCallRoom == null ? "Private call room" : "Room: " + trim(activeCallRoom, 25),
+                screenX + screenW / 2, screenY + 86, 0xFF9DB8D8);
+        String mediaStatus = "Mic " + (callMicAllowed ? "ON" : "OFF")
+                + "  •  Camera " + (callCameraAllowed ? "ON" : "OFF");
+        context.drawCenteredTextWithShadow(textRenderer, mediaStatus,
+                screenX + screenW / 2, screenY + 100, 0xFF8FA5C1);
         BrowserManager.BrowserSession session = BrowserManager.getSession("call");
         int x = screenX + 8;
-        drawPill(context, callMicAllowed ? "Mic access: ON" : "Mic access: OFF",
-                screenX + 10, screenY + 78, (screenW - 26) / 2, 22,
-                callMicAllowed ? 0xFF267B52 : 0xFF34445B);
-        drawPill(context, callCameraAllowed ? "Camera access: ON" : "Camera access: OFF",
-                screenX + 16 + (screenW - 26) / 2, screenY + 78,
-                (screenW - 26) / 2, 22,
-                callCameraAllowed ? 0xFF267B52 : 0xFF34445B);
-        int y = screenY + 105;
+        int y = screenY + 117;
         int w = screenW - 16;
-        int h = screenH - 175;
+        int h = screenH - 187;
         if (session != null) {
             session.uploadTexture(client);
             if (session.texture().hasTexture()) {
@@ -1212,9 +1209,9 @@ public final class PhoneScreen extends Screen {
                 return true;
             }
             int bx = screenX + 8;
-            int by = screenY + 105;
+            int by = screenY + 117;
             int bw = screenW - 16;
-            int bh = screenH - 175;
+            int bh = screenH - 187;
             if (mx >= bx && mx < bx + bw && my >= by && my < by + bh) {
                 BrowserManager.mousePress("call", (mx - bx) * BrowserManager.VIEW_WIDTH / bw,
                         (my - by) * BrowserManager.VIEW_HEIGHT / bh, click.button());
