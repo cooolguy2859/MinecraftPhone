@@ -998,7 +998,7 @@ public final class PhoneScreen extends Screen {
                 if (!selectedCallPlayers.isEmpty()) {
                     activeCallRoom = "MinecraftPhone-" + java.util.UUID.randomUUID().toString().replace("-", "");
                     BrowserManager.setCallPermissions(callMicAllowed, callCameraAllowed);
-                    String invite = BrowserManager.startCall(activeCallRoom);
+                    BrowserManager.startCall(activeCallRoom);
                     String roomMessage = "MinecraftPhone call room: " + activeCallRoom
                             + ". Open Phone > Calls > Join Room and enter this code.";
                     if (client.getNetworkHandler() != null) {
@@ -1232,6 +1232,9 @@ public final class PhoneScreen extends Screen {
     public void removed() {
         if (isBrowserPage()) {
             BrowserManager.setVisible(page, false);
+        }
+        if ("active_call".equals(page)) {
+            BrowserManager.setVisible("call", false);
         }
         if ("camera".equals(page)) {
             PhoneCameraPreview.setActive(false);
