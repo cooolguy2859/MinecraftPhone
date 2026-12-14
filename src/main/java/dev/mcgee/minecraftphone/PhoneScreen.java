@@ -1012,6 +1012,7 @@ public final class PhoneScreen extends Screen {
     private void endCall() {
         callMicAllowed = false;
         callCameraAllowed = false;
+        selectedCallPlayers.clear();
         BrowserManager.stopCall();
         navigate("calls");
     }
@@ -1056,7 +1057,8 @@ public final class PhoneScreen extends Screen {
         if (my >= screenY + screenH - 17
                 && mx >= screenX + screenW / 2 - 36
                 && mx <= screenX + screenW / 2 + 36) {
-            navigate("home");
+            if ("active_call".equals(page)) endCall();
+            else navigate("home");
             return true;
         }
 
@@ -1360,7 +1362,9 @@ public final class PhoneScreen extends Screen {
             BrowserManager.setVisible(page, false);
         }
         if ("active_call".equals(page)) {
-            BrowserManager.setVisible("call", false);
+            callMicAllowed = false;
+            callCameraAllowed = false;
+            BrowserManager.stopCall();
         }
         if ("camera".equals(page)) {
             PhoneCameraPreview.setActive(false);
