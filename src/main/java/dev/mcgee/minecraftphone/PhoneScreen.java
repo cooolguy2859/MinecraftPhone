@@ -395,58 +395,30 @@ public final class PhoneScreen extends Screen {
     }
 
     private void drawActiveCall(DrawContext context) {
-        boolean videoCall = "facetime".equals(selectedCallMode);
-        List<String> participants = new ArrayList<>();
-        participants.add("You");
-        participants.addAll(selectedCallPlayers);
-
         context.drawCenteredTextWithShadow(textRenderer,
-                videoCall ? "FACETIME" : "VOICE CALL",
+                "FACETIME / VOICE CALL",
                 screenX + screenW / 2, screenY + 68, 0xFFFFFFFF);
-        context.drawCenteredTextWithShadow(textRenderer,
-                participants.size() + " people • " + trim(String.join(", ", participants), 28),
-                screenX + screenW / 2, screenY + 84, 0xFFB9C5D8);
-
-        if (videoCall) {
-            int tileW = (screenW - 30) / 2;
-            int tileH = 112;
-            int startX = screenX + 10;
-            int startY = screenY + 101;
-            for (int i = 0; i < participants.size(); i++) {
-                int col = i % 2;
-                int row = i / 2;
-                int x = startX + col * (tileW + 10);
-                int y = startY + row * 120;
-                context.fill(x, y, x + tileW, y + tileH, 0xFF17263B);
-                context.fill(x + 5, y + 6, x + tileW - 5, y + 72, 0xFF243D59);
-                context.drawCenteredTextWithShadow(textRenderer, "F5 GAME VIEW",
-                        x + tileW / 2, y + 29, 0xFFE5EAF2);
-                context.drawCenteredTextWithShadow(textRenderer, "Not connected",
-                        x + tileW / 2, y + 48, 0xFFFFD27A);
-                context.drawCenteredTextWithShadow(textRenderer,
-                        trim(participants.get(i), 16),
-                        x + tileW / 2, y + 84, 0xFFFFFFFF);
+        BrowserManager.BrowserSession session = BrowserManager.getSession("call");
+        int x = screenX + 8;
+        int y = screenY + 94;
+        int w = screenW - 16;
+        int h = screenH - 160;
+        if (session != null) {
+            session.uploadTexture(client);
+            if (session.texture().hasTexture()) {
+                context.drawTexture(RenderPipelines.GUI_TEXTURED, session.texture().id(),
+                        x, y, 0.0F, 0.0F, w, h,
+                        BrowserManager.VIEW_WIDTH, BrowserManager.VIEW_HEIGHT);
+            } else {
+                context.fill(x, y, x + w, y + h, 0xFF17263B);
+                context.drawCenteredTextWithShadow(textRenderer, "Connecting to live call...",
+                        x + w / 2, y + h / 2, 0xFFFFFFFF);
             }
-            context.drawCenteredTextWithShadow(textRenderer,
-                    "Waiting for a video connection.",
-                    screenX + screenW / 2, screenY + screenH - 91, 0xFFFFD27A);
-            context.drawCenteredTextWithShadow(textRenderer,
-                    "This client-only build has no camera relay.",
-                    screenX + screenW / 2, screenY + screenH - 75, 0xFFB2BED0);
         } else {
-            context.drawCenteredTextWithShadow(textRenderer, "☎",
-                    screenX + screenW / 2, screenY + 155, 0xFF55D78A);
-            context.drawCenteredTextWithShadow(textRenderer,
-                    "Voice call layout", screenX + screenW / 2,
-                    screenY + 193, 0xFFFFFFFF);
-            context.drawCenteredTextWithShadow(textRenderer,
-                    "Waiting for an audio connection.",
-                    screenX + screenW / 2, screenY + 218, 0xFFFFD27A);
-            context.drawCenteredTextWithShadow(textRenderer,
-                    "A voice service is not connected yet.",
-                    screenX + screenW / 2, screenY + 236, 0xFFB2BED0);
+            context.fill(x, y, x + w, y + h, 0xFF17263B);
+            context.drawCenteredTextWithShadow(textRenderer, BrowserManager.getStatus(),
+                    x + w / 2, y + h / 2, 0xFFFFFFFF);
         }
-
         drawPill(context, "End Call", screenX + 52, screenY + screenH - 57,
                 screenW - 104, 30, 0xFFDA3D54);
     }
