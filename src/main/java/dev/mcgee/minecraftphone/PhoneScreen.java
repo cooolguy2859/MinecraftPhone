@@ -1213,8 +1213,9 @@ public final class PhoneScreen extends Screen {
             int bw = screenW - 16;
             int bh = screenH - 187;
             if (mx >= bx && mx < bx + bw && my >= by && my < by + bh) {
-                BrowserManager.mousePress("call", (mx - bx) * BrowserManager.VIEW_WIDTH / bw,
-                        (my - by) * BrowserManager.VIEW_HEIGHT / bh, click.button());
+                BrowserManager.mousePress("call",
+                        (mx - bx) * BrowserManager.viewWidth("call") / bw,
+                        (my - by) * BrowserManager.viewHeight("call") / bh, click.button());
                 return true;
             }
         }
