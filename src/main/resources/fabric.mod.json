@@ -11,10 +11,16 @@
   "license": "MIT",
   "environment": "client",
   "entrypoints": {
+    "main": [
+      "dev.mcgee.minecraftphone.MinecraftPhoneMod"
+    ],
     "client": [
       "dev.mcgee.minecraftphone.MinecraftPhoneClient"
     ]
   },
+  "mixins": [
+    "minecraftphone.client.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.18.4",
     "minecraft": "~1.21.11",
