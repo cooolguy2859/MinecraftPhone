@@ -242,14 +242,14 @@ public final class BrowserManager {
                             int requestedPermissions,
                             org.cef.callback.CefMediaAccessCallback callback) {
                         if (requestingUrl == null || !requestingUrl.startsWith("https://meet.jit.si/")) {
-                            callback.cancel();
+                            callback.Cancel();
                             return true;
                         }
                         int allowed = 0;
                         if (callMicAllowed) allowed |= 1;
                         if (callCameraAllowed) allowed |= 2;
                         int granted = requestedPermissions & allowed;
-                        if (granted == requestedPermissions && granted != 0) callback.continue_(granted);
+                        if (granted == requestedPermissions && granted != 0) callback.Continue(granted);
                         else callback.cancel();
                         return true;
                     }
