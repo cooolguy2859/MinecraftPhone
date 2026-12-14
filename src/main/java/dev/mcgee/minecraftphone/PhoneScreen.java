@@ -101,6 +101,7 @@ public final class PhoneScreen extends Screen {
         if (isBrowserPage()) {
             BrowserManager.open(page, client.runDirectory);
         }
+        if ("camera".equals(page)) PhoneCameraPreview.setActive(true);
         if ("active_call".equals(page)) BrowserManager.open("call", client.runDirectory);
 
         if ("chat".equals(page)) {
@@ -144,6 +145,9 @@ public final class PhoneScreen extends Screen {
         super.tick();
         if ("games".equals(page) && tetris != null) {
             tetris.tick();
+        }
+        if ("camera".equals(page)) {
+            PhoneCameraPreview.tick(client);
         }
     }
 
@@ -434,21 +438,15 @@ public final class PhoneScreen extends Screen {
     }
 
     private void drawCamera(DrawContext context) {
-        context.drawTextWithShadow(textRenderer, "Camera preview",
+        context.drawTextWithShadow(textRenderer, "Live Minecraft view",
                 screenX + 12, screenY + 70, 0xFFFFFFFF);
         int top = screenY + 94;
         int bottom = screenY + screenH - 104;
-        context.fill(screenX + 10, top, screenX + screenW - 10,
-                bottom, 0xFF264B76);
-        context.fill(screenX + 10, top + (bottom - top) / 2,
-                screenX + screenW - 10, top + (bottom - top) / 2 + 2, 0x55FFFFFF);
-        context.fill(screenX + screenW / 2 - 1, top,
-                screenX + screenW / 2 + 1, bottom, 0x55FFFFFF);
-        context.drawCenteredTextWithShadow(textRenderer, "Aim your game view",
-                screenX + screenW / 2, top + 15, 0xFFFFFFFF);
+        PhoneCameraPreview.draw(context, screenX + 10, top,
+                screenW - 20, Math.max(1, bottom - top));
         drawPill(context, "Capture screenshot", screenX + 20,
                 screenY + screenH - 76, screenW - 40, 32, 0xFFDBE3EF);
-        context.drawCenteredTextWithShadow(textRenderer, "Saved to screenshots/",
+        context.drawCenteredTextWithShadow(textRenderer, "Saves current game view",
                 screenX + screenW / 2, screenY + screenH - 34, 0xFFB8C7D9);
     }
 
@@ -1103,6 +1101,9 @@ public final class PhoneScreen extends Screen {
     public void removed() {
         if (isBrowserPage()) {
             BrowserManager.setVisible(page, false);
+        }
+        if ("camera".equals(page)) {
+            PhoneCameraPreview.setActive(false);
         }
         super.removed();
     }
