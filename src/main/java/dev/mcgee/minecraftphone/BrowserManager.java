@@ -326,13 +326,24 @@ public final class BrowserManager {
                         // phone's current embedded tab for normal HTTP(S) destinations.
                         if (targetUrl != null
                                 && (targetUrl.startsWith("https://") || targetUrl.startsWith("http://"))) {
-                            BROWSER_THREAD.execute(() -> {
-                                try {
-                                    browser.loadURL(targetUrl);
-                                } catch (Throwable throwable) {
-                                    LOGGER.warn("Could not route a popup link into the phone tab", throwable);
-                                }
-                            });
+                            String currentUrl = browser.getURL();
+                            boolean insideCall = currentUrl != null
+                                    && currentUrl.startsWith("https://meet.jit.si/");
+                            boolean sameMeetingOrigin = targetUrl.startsWith("https://meet.jit.si/");
+                            // A call must never be replaced by an external sign-in, ad,
+                            // or desktop hand-off page. Keep call popups on the meeting
+                            // origin only; regular social/video tabs reuse their own tab.
+                            if (!insideCall || sameMeetingOrigin) {
+                                BROWSER_THREAD.execute(() -> {
+                                    try {
+                                        browser.loadURL(targetUrl);
+                                    } catch (Throwable throwable) {
+                                        LOGGER.warn("Could not route a popup link into the phone tab", throwable);
+                                    }
+                                });
+                            } else {
+                                LOGGER.debug("Blocked external popup during an in-phone call: {}", targetUrl);
+                            }
                         }
                         return true;
                     }
