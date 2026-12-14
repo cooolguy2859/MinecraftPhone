@@ -312,6 +312,7 @@ public final class BrowserManager {
                         String script = """
                                 (() => {
                                   try {
+                                    const root = document.documentElement;
                                     let meta = document.querySelector('meta[name="viewport"]');
                                     if (!meta) {
                                       meta = document.createElement('meta');
@@ -319,37 +320,66 @@ public final class BrowserManager {
                                       document.head.appendChild(meta);
                                     }
                                     meta.content = 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover';
-                                    document.documentElement.style.width = '100%';
-                                    document.documentElement.style.maxWidth = '100vw';
-                                    document.documentElement.style.overflowX = 'hidden';
+                                    root.style.setProperty('width', '100%', 'important');
+                                    root.style.setProperty('min-width', '0', 'important');
+                                    root.style.setProperty('max-width', '100vw', 'important');
+                                    root.style.setProperty('overflow-x', 'hidden', 'important');
                                     if (document.body) {
-                                      document.body.style.width = '100%';
-                                      document.body.style.maxWidth = '100vw';
-                                      document.body.style.overflowX = 'hidden';
+                                      document.body.style.setProperty('width', '100%', 'important');
+                                      document.body.style.setProperty('min-width', '0', 'important');
+                                      document.body.style.setProperty('max-width', '100vw', 'important');
+                                      document.body.style.setProperty('overflow-x', 'hidden', 'important');
+                                      document.body.style.setProperty('margin', '0', 'important');
                                     }
-                                    if (location.hostname.endsWith('jit.si')) {
-                                      const style = document.createElement('style');
-                                      style.textContent = [
+
+                                    const host = location.hostname.toLowerCase();
+                                    const style = document.createElement('style');
+                                    style.id = 'minecraftphone-screen-fit';
+                                    style.textContent = [
+                                      'html,body{width:100%!important;min-width:0!important;max-width:100vw!important;overflow-x:hidden!important}',
+                                      '*,*::before,*::after{box-sizing:border-box!important}',
+                                      'img,video,canvas,iframe{max-width:100%!important}',
+                                      '[role="dialog"],dialog{max-width:calc(100vw - 18px)!important;max-height:calc(100vh - 18px)!important;overflow:auto!important}',
+                                      'ytm-app,ytm-browse,ytm-watch,ytm-search,ytm-pivot-bar-renderer,ytm-single-column-browse-results-renderer,ytd-app,#page-manager,#content{width:100%!important;min-width:0!important;max-width:100vw!important}',
+                                      'tp-yt-paper-dialog,yt-dialog,ytd-popup-container,ytm-popup-container{width:calc(100vw - 20px)!important;max-width:calc(100vw - 20px)!important;min-width:0!important;margin-left:auto!important;margin-right:auto!important}',
+                                      '[class*="DivLoginContainer"],[class*="DivLoginModal"],[class*="DivModalContainer"],[class*="DivModalContent"],[data-e2e="modal"]{width:calc(100vw - 20px)!important;max-width:calc(100vw - 20px)!important;min-width:0!important;max-height:calc(100vh - 20px)!important;overflow:auto!important}',
+                                      'video{object-fit:contain;max-height:100%!important}'
+                                    ].join('');
+                                    (document.head || root).appendChild(style);
+
+                                    if (host.endsWith('jit.si')) {
+                                      const promoSelectors = [
                                         '.chrome-extension-banner',
                                         '.chrome-extension-banner__container',
                                         '.chrome-extension-banner__button-container',
                                         '.chrome-extension-banner__checkbox-container',
                                         '[data-testid="chrome-extension-banner"]'
-                                      ].join(',') + '{display:none!important;visibility:hidden!important;pointer-events:none!important}';
-                                      (document.head || document.documentElement).appendChild(style);
-                                      const hideBanner = () => document.querySelectorAll(
-                                        '.chrome-extension-banner,[data-testid="chrome-extension-banner"]'
-                                      ).forEach(node => node.remove());
-                                      hideBanner();
-                                      new MutationObserver(hideBanner).observe(document.documentElement,
-                                        {childList:true,subtree:true});
+                                      ];
+                                      const hideJitsiPromo = () => {
+                                        document.querySelectorAll(promoSelectors.join(',')).forEach(node => node.remove());
+                                        document.querySelectorAll('[role="dialog"],[class*="Dialog"],[class*="dialog"],[class*="promo"],[class*="Promo"]').forEach(node => {
+                                          const content = (node.innerText || node.textContent || '').toLowerCase();
+                                          if (content.includes('365 integration')
+                                              || content.includes('install chrome extension')
+                                              || content.includes('install the extension')) {
+                                            node.style.setProperty('display', 'none', 'important');
+                                            node.style.setProperty('visibility', 'hidden', 'important');
+                                            node.style.setProperty('pointer-events', 'none', 'important');
+                                          }
+                                        });
+                                      };
+                                      hideJitsiPromo();
+                                      new MutationObserver(hideJitsiPromo).observe(root, {childList:true,subtree:true});
                                       try {
                                         localStorage.setItem('hide_chrome_extension_banner', 'true');
                                       } catch (ignored) {}
                                     }
-                                  } catch (ignored) {}
+                                  } catch (error) {
+                                    console.warn('MinecraftPhone responsive page setup failed', error);
+                                  }
                                 })();
                                 """;
+
                         browser.executeJavaScript(script, frame.getURL(), 0);
                     }
                 });
