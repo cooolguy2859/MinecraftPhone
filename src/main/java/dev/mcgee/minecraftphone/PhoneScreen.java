@@ -129,15 +129,34 @@ public final class PhoneScreen extends Screen {
         }
     }
 
+    private float layoutScale = 1.0F;
+    private float layoutOffsetX;
+    private float layoutOffsetY;
+
     private void calculateLayout() {
-        phoneH = Math.min(500, height - 24);
-        phoneW = Math.max(220, Math.round(phoneH * 0.56f));
-        phoneX = (width - phoneW) / 2;
-        phoneY = (height - phoneH) / 2;
+        // All app screens are authored against one 280x500 phone canvas.
+        // Scale that canvas uniformly so no page is wider or taller than the
+        // available Minecraft GUI area.
+        phoneW = 280;
+        phoneH = 500;
+        phoneX = 0;
+        phoneY = 0;
+        layoutScale = Math.max(0.2F, Math.min(1.0F,
+                Math.min((width - 24.0F) / phoneW, (height - 24.0F) / phoneH)));
+        layoutOffsetX = (width - phoneW * layoutScale) / 2.0F;
+        layoutOffsetY = (height - phoneH * layoutScale) / 2.0F;
         screenX = phoneX + 11;
         screenY = phoneY + 14;
         screenW = phoneW - 22;
         screenH = phoneH - 28;
+    }
+
+    private double layoutX(double screenX) {
+        return (screenX - layoutOffsetX) / layoutScale;
+    }
+
+    private double layoutY(double screenY) {
+        return (screenY - layoutOffsetY) / layoutScale;
     }
 
     @Override
@@ -156,6 +175,10 @@ public final class PhoneScreen extends Screen {
         calculateLayout();
         context.fill(0, 0, width, height, 0xB9000000);
 
+        context.getMatrices().pushMatrix();
+        context.getMatrices().translate(layoutOffsetX, layoutOffsetY);
+        context.getMatrices().scale(layoutScale, layoutScale);
+
         // Phone shell and glass.
         context.fill(phoneX - 7, phoneY - 7, phoneX + phoneW + 7, phoneY + phoneH + 7, 0x66000000);
         context.fill(phoneX - 3, phoneY - 3, phoneX + phoneW + 3, phoneY + phoneH + 3, 0xFF030408);
@@ -167,13 +190,14 @@ public final class PhoneScreen extends Screen {
         context.fill(phoneX + phoneW / 2 + 34, phoneY + 4, phoneX + phoneW / 2 + 40, phoneY + 10, 0xFF202C43);
 
         drawStatusBar(context);
-        drawCurrentPage(context, mouseX, mouseY);
+        drawCurrentPage(context, (int) layoutX(mouseX), (int) layoutY(mouseY));
 
         // The home indicator is always visible like a modern phone.
         context.fill(screenX + screenW / 2 - 28, screenY + screenH - 10,
                 screenX + screenW / 2 + 28, screenY + screenH - 7, 0xFFE8EDF7);
 
-        super.render(context, mouseX, mouseY, deltaTicks);
+        super.render(context, (int) layoutX(mouseX), (int) layoutY(mouseY), deltaTicks);
+        context.getMatrices().popMatrix();
     }
 
     private void drawStatusBar(DrawContext context) {
@@ -820,10 +844,11 @@ public final class PhoneScreen extends Screen {
 
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
-        if (super.mouseClicked(click, doubled)) return true;
+        Click scaledClick = new Click(layoutX(click.x()), layoutY(click.y()), click.buttonInfo());
+        if (super.mouseClicked(scaledClick, doubled)) return true;
 
-        int mx = (int) click.x();
-        int my = (int) click.y();
+        int mx = (int) scaledClick.x();
+        int my = (int) scaledClick.y();
         if (click.button() != 0) return false;
         playUiClick();
 
@@ -1055,37 +1080,45 @@ public final class PhoneScreen extends Screen {
 
     @Override
     public boolean mouseReleased(Click click) {
+        Click scaledClick = new Click(layoutX(click.x()), layoutY(click.y()), click.buttonInfo());
         if (isBrowserPage()) {
-            BrowserManager.mouseRelease(page, browserPixelX(click.x()), browserPixelY(click.y()), click.button());
+            BrowserManager.mouseRelease(page, browserPixelX(scaledClick.x()),
+                    browserPixelY(scaledClick.y()), scaledClick.button());
             return true;
         }
-        return super.mouseReleased(click);
+        return super.mouseReleased(scaledClick);
     }
 
     @Override
     public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+        Click scaledClick = new Click(layoutX(click.x()), layoutY(click.y()), click.buttonInfo());
         if (isBrowserPage()) {
-            BrowserManager.mouseDrag(page, browserPixelX(click.x()), browserPixelY(click.y()), click.button());
+            BrowserManager.mouseDrag(page, browserPixelX(scaledClick.x()),
+                    browserPixelY(scaledClick.y()), scaledClick.button());
             return true;
         }
-        return super.mouseDragged(click, offsetX, offsetY);
+        return super.mouseDragged(scaledClick, offsetX / layoutScale, offsetY / layoutScale);
     }
 
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
-        if (isBrowserPage() && isInsideBrowser(mouseX, mouseY)) {
-            BrowserManager.mouseMove(page, browserPixelX(mouseX), browserPixelY(mouseY));
+        double scaledX = layoutX(mouseX);
+        double scaledY = layoutY(mouseY);
+        if (isBrowserPage() && isInsideBrowser(scaledX, scaledY)) {
+            BrowserManager.mouseMove(page, browserPixelX(scaledX), browserPixelY(scaledY));
         }
-        super.mouseMoved(mouseX, mouseY);
+        super.mouseMoved(scaledX, scaledY);
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        if (isBrowserPage() && isInsideBrowser(mouseX, mouseY)) {
-            BrowserManager.mouseScroll(page, browserPixelX(mouseX), browserPixelY(mouseY), verticalAmount);
+        double scaledX = layoutX(mouseX);
+        double scaledY = layoutY(mouseY);
+        if (isBrowserPage() && isInsideBrowser(scaledX, scaledY)) {
+            BrowserManager.mouseScroll(page, browserPixelX(scaledX), browserPixelY(scaledY), verticalAmount);
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+        return super.mouseScrolled(scaledX, scaledY, horizontalAmount, verticalAmount);
     }
 
     @Override
