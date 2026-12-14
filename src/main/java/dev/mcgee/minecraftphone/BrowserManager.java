@@ -79,6 +79,35 @@ public final class BrowserManager {
     public static void setCallPermissions(boolean microphone, boolean camera) {
         callMicAllowed = microphone;
         callCameraAllowed = camera;
+        BrowserSession session = SESSIONS.get("call");
+        if (session == null) return;
+
+        // Drive the in-room Jitsi controls from the phone's own permission buttons.
+        // The browser still uses its real media-permission policy; this only clicks
+        // the corresponding conference controls after the user opts in.
+        String script = """
+                (() => {
+                  const buttons = [...document.querySelectorAll('button,[role="button"]')];
+                  const label = e => ((e.getAttribute('aria-label') || '') + ' '
+                    + (e.getAttribute('data-testid') || '') + ' '
+                    + (e.innerText || '')).toLowerCase().replace(/\\s+/g, ' ').trim();
+                  const mic = buttons.find(e => /microphone|\\bunmute\\b|\\bmute\\b/.test(label(e)));
+                  if (mic) {
+                    const state = label(mic);
+                    const isMuted = /unmute/.test(state);
+                    if (isMuted !== %s) mic.click();
+                  }
+                  const cam = buttons.find(e => /camera|video/.test(label(e)));
+                  if (cam) {
+                    const state = label(cam);
+                    const isCameraOn = /stop camera|turn off camera|camera on/.test(state);
+                    const isCameraOff = /start camera|turn on camera|camera off/.test(state);
+                    if (%s && isCameraOff) cam.click();
+                    if (!%s && isCameraOn) cam.click();
+                  }
+                })();
+                """.formatted(Boolean.toString(!microphone), Boolean.toString(camera), Boolean.toString(camera));
+        session.browser().executeJavaScript(script, "https://meet.jit.si/", 0);
     }
 
     public static void stopCall() {
@@ -261,11 +290,33 @@ public final class BrowserManager {
                                       document.head.appendChild(meta);
                                     }
                                     meta.content = 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover';
+                                    document.documentElement.style.width = '100%';
                                     document.documentElement.style.maxWidth = '100vw';
                                     document.documentElement.style.overflowX = 'hidden';
                                     if (document.body) {
+                                      document.body.style.width = '100%';
                                       document.body.style.maxWidth = '100vw';
                                       document.body.style.overflowX = 'hidden';
+                                    }
+                                    if (location.hostname.endsWith('jit.si')) {
+                                      const style = document.createElement('style');
+                                      style.textContent = [
+                                        '.chrome-extension-banner',
+                                        '.chrome-extension-banner__container',
+                                        '.chrome-extension-banner__button-container',
+                                        '.chrome-extension-banner__checkbox-container',
+                                        '[data-testid="chrome-extension-banner"]'
+                                      ].join(',') + '{display:none!important;visibility:hidden!important;pointer-events:none!important}';
+                                      (document.head || document.documentElement).appendChild(style);
+                                      const hideBanner = () => document.querySelectorAll(
+                                        '.chrome-extension-banner,[data-testid="chrome-extension-banner"]'
+                                      ).forEach(node => node.remove());
+                                      hideBanner();
+                                      new MutationObserver(hideBanner).observe(document.documentElement,
+                                        {childList:true,subtree:true});
+                                      try {
+                                        localStorage.setItem('hide_chrome_extension_banner', 'true');
+                                      } catch (ignored) {}
                                     }
                                   } catch (ignored) {}
                                 })();
@@ -299,10 +350,13 @@ public final class BrowserManager {
                     : "youtube".equals(app) ? "https://m.youtube.com/"
                     : "https://meet.jit.si/" + (callRoom == null ? "MinecraftPhoneCall" : callRoom)
                     + "#config.prejoinConfig.enabled=false"
-                    + "&config.disableDeepLinking=true"
+                    + "&config.deeplinking.disabled=true"
+                    + "&config.disableInviteFunctions=true"
+                    + "&config.disableThirdPartyRequests=true"
                     + "&config.enableWelcomePage=false"
                     + "&config.startWithAudioMuted=true"
                     + "&config.startWithVideoMuted=true"
+                    + "&interfaceConfig.SHOW_CHROME_EXTENSION_BANNER=false"
                     + "&config.toolbarButtons=%5B%22microphone%22%2C%22camera%22%2C%22hangup%22%2C%22chat%22%5D";
             BROWSER_THREAD.execute(() -> {
                 if (SESSIONS.containsKey(app)) return;
