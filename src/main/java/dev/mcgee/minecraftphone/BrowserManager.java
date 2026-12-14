@@ -53,6 +53,7 @@ public final class BrowserManager {
     private static File gameDirectory;
     private static volatile boolean callMicAllowed;
     private static volatile boolean callCameraAllowed;
+    private static volatile String callMode = "facetime";
     private static volatile String callRoom;
 
     private BrowserManager() {
@@ -72,7 +73,15 @@ public final class BrowserManager {
     }
 
     public static synchronized String startCall(String room) {
+        return startCall(room, "facetime");
+    }
+
+    public static synchronized String startCall(String room, String mode) {
         callRoom = room;
+        callMode = "voice".equalsIgnoreCase(mode) ? "voice" : "facetime";
+        if ("voice".equals(callMode)) {
+            callCameraAllowed = false;
+        }
         REQUESTED.add("call");
         ensureStarted();
         createRequestedSessions();
@@ -136,6 +145,7 @@ public final class BrowserManager {
     public static void stopCall() {
         callMicAllowed = false;
         callCameraAllowed = false;
+        callMode = "facetime";
         REQUESTED.remove("call");
         BrowserSession session = SESSIONS.remove("call");
         if (session != null) {
@@ -291,6 +301,7 @@ public final class BrowserManager {
                 builder.addJcefArgs(
                         "--disable-gpu",
                         "--off-screen-rendering-enabled",
+                        "--enable-media-stream",
                         "--autoplay-policy=no-user-gesture-required",
                         "--user-agent=" + MOBILE_USER_AGENT,
                         "--touch-events=enabled"
@@ -431,6 +442,28 @@ public final class BrowserManager {
         });
     }
 
+    private static String createCallUrl() {
+        String room = callRoom == null ? "MinecraftPhoneCall" : callRoom;
+        boolean voiceOnly = "voice".equals(callMode);
+        boolean startMuted = !callMicAllowed;
+        boolean startVideoMuted = voiceOnly || !callCameraAllowed;
+        String toolbar = voiceOnly
+                ? "%5B%22microphone%22%2C%22hangup%22%2C%22chat%22%5D"
+                : "%5B%22microphone%22%2C%22camera%22%2C%22hangup%22%2C%22chat%22%5D";
+
+        return "https://meet.jit.si/" + room
+                + "#config.prejoinConfig.enabled=false"
+                + "&config.deeplinking.disabled=true"
+                + "&config.disableInviteFunctions=true"
+                + "&config.enableWelcomePage=false"
+                + "&config.startWithAudioMuted=" + startMuted
+                + "&config.startWithVideoMuted=" + startVideoMuted
+                + "&config.disablePermissionPromptDialog=true"
+                + "&config.disablePermissionGuidanceDialog=true"
+                + "&interfaceConfig.SHOW_CHROME_EXTENSION_BANNER=false"
+                + "&interfaceConfig.TOOLBAR_BUTTONS=" + toolbar;
+    }
+
     private static void createRequestedSessions() {
         CefClient client = cefClient;
         if (client == null || REQUESTED.isEmpty()) return;
@@ -439,16 +472,7 @@ public final class BrowserManager {
             if (!isSupportedApp(app) || SESSIONS.containsKey(app)) continue;
             String url = "tiktok".equals(app) ? "https://www.tiktok.com/foryou"
                     : "youtube".equals(app) ? "https://m.youtube.com/"
-                    : "https://meet.jit.si/" + (callRoom == null ? "MinecraftPhoneCall" : callRoom)
-                    + "#config.prejoinConfig.enabled=false"
-                    + "&config.deeplinking.disabled=true"
-                    + "&config.disableInviteFunctions=true"
-                    + "&config.disableThirdPartyRequests=true"
-                    + "&config.enableWelcomePage=false"
-                    + "&config.startWithAudioMuted=true"
-                    + "&config.startWithVideoMuted=true"
-                    + "&interfaceConfig.SHOW_CHROME_EXTENSION_BANNER=false"
-                    + "&config.toolbarButtons=%5B%22microphone%22%2C%22camera%22%2C%22hangup%22%2C%22chat%22%5D";
+                    : createCallUrl();
             BROWSER_THREAD.execute(() -> {
                 if (SESSIONS.containsKey(app)) return;
                 try {
