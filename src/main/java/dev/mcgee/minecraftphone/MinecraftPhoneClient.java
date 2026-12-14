@@ -7,6 +7,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.util.Identifier;
 import net.minecraft.text.Text;
@@ -37,6 +39,9 @@ public final class MinecraftPhoneClient implements ClientModInitializer {
         ));
 
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> BrowserManager.shutdown());
+
+        WorldRenderEvents.END_MAIN.register(context ->
+                PhoneCameraPreview.captureWorldFrame(MinecraftClient.getInstance()));
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(ClientCommandManager.literal("phone")
