@@ -173,8 +173,7 @@ public final class PhoneScreen extends Screen {
     }
 
     private void drawStatusBar(DrawContext context) {
-        String time = java.time.LocalTime.now().format(
-                java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+        String time = PhoneClockSettings.time();
         context.drawTextWithShadow(textRenderer, time, screenX + 13, screenY + 12, 0xFFFFFFFF);
         context.drawTextWithShadow(textRenderer, "5G", screenX + screenW - 54, screenY + 12, 0xFFFFFFFF);
         context.fill(screenX + screenW - 30, screenY + 12,
@@ -217,13 +216,11 @@ public final class PhoneScreen extends Screen {
         int wallpaper = WALLPAPERS[selectedWallpaper];
         context.fill(screenX + 5, screenY + 25, screenX + screenW - 5,
                 screenY + screenH - 5, wallpaper);
-        String time = java.time.LocalTime.now().format(
-                java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+        String time = PhoneClockSettings.time();
         context.drawCenteredTextWithShadow(textRenderer, time,
                 screenX + screenW / 2, screenY + 116, 0xFFFFFFFF);
         context.drawCenteredTextWithShadow(textRenderer,
-                java.time.LocalDate.now().format(
-                        java.time.format.DateTimeFormatter.ofPattern("EEEE, MMMM d")),
+                PhoneClockSettings.date(),
                 screenX + screenW / 2, screenY + 145, 0xFFE1E8F4);
         context.drawCenteredTextWithShadow(textRenderer, "Minecraft Phone",
                 screenX + screenW / 2, screenY + 205, 0xFFFFFFFF);
@@ -509,12 +506,12 @@ public final class PhoneScreen extends Screen {
                 screenW - 28, 31, 0xFF315B92);
         drawPill(context, "Manage Accounts", screenX + 14, screenY + 201,
                 screenW - 28, 31, 0xFF267B65);
-        context.drawTextWithShadow(textRenderer, "Wallpaper " + (selectedWallpaper + 1),
-                screenX + 18, screenY + 245, 0xFFB8C7D9);
-        context.drawTextWithShadow(textRenderer, "Case " + (selectedCase + 1),
-                screenX + 18, screenY + 264, 0xFFB8C7D9);
-        context.drawTextWithShadow(textRenderer, "Open phone: P",
-                screenX + 18, screenY + 285, 0xFFB8C7D9);
+        drawPill(context, "Time zone: " + PhoneClockSettings.zoneLabel(),
+                screenX + 14, screenY + 245, screenW - 28, 29, 0xFF315B92);
+        drawPill(context, "Clock: " + PhoneClockSettings.formatLabel(),
+                screenX + 14, screenY + 285, screenW - 28, 29, 0xFF315B92);
+        context.drawTextWithShadow(textRenderer, "Phone opens with P",
+                screenX + 18, screenY + 328, 0xFFB8C7D9);
     }
 
     private void drawAccounts(DrawContext context) {
@@ -1032,6 +1029,14 @@ public final class PhoneScreen extends Screen {
             }
             if (my >= screenY + 152 && my <= screenY + 194) {
                 selectedCase = (selectedCase + 1) % CASE_COLORS.length;
+                return true;
+            }
+            if (my >= screenY + 245 && my <= screenY + 276) {
+                PhoneClockSettings.cycleZone();
+                return true;
+            }
+            if (my >= screenY + 285 && my <= screenY + 316) {
+                PhoneClockSettings.toggleFormat();
                 return true;
             }
         }
