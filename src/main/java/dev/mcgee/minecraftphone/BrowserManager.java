@@ -126,12 +126,12 @@ public final class BrowserManager {
         }
 
         // Chromium stores per-origin permission exceptions under the exact origin
-        // pattern. Do not change the defaults or permissions for any other website.
-        long windowsEpochMicros = (System.currentTimeMillis() + 11_644_473_600_000L) * 1_000L;
+        // pattern. The "setting" is an integer and "last_used" is a numeric Unix
+        // timestamp (seconds), not a string or Windows-epoch microsecond value.
+        // Do not change the defaults or permissions for any other website.
         Map<String, Object> permission = new HashMap<>();
         permission.put("setting", allowed ? 1 : 2); // 1 = allow, 2 = block
-        permission.put("last_modified", Long.toString(windowsEpochMicros));
-        permission.put("last_used", Long.toString(windowsEpochMicros));
+        permission.put("last_used", System.currentTimeMillis() / 1000.0);
         entries.put("https://meet.jit.si:443,*", permission);
 
         String error = requestContext.setPreference(preferenceName, entries);
