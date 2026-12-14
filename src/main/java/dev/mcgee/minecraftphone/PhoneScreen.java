@@ -729,9 +729,13 @@ public final class PhoneScreen extends Screen {
             session.uploadTexture(client);
             PhoneBrowserTexture texture = session.texture();
             if (texture.hasTexture()) {
+                // JCEF's device scale factor makes onPaint deliver a high-density
+                // texture (normally 2x the CSS viewport). Use the actual uploaded
+                // texture dimensions here; passing VIEW_WIDTH/VIEW_HEIGHT crops
+                // the top-left portion on high-DPI browser frames.
                 context.drawTexture(RenderPipelines.GUI_TEXTURED, texture.id(),
                         x, y, 0.0F, 0.0F, w, h,
-                        BrowserManager.VIEW_WIDTH, BrowserManager.VIEW_HEIGHT);
+                        texture.width(), texture.height());
                 return;
             }
         }
