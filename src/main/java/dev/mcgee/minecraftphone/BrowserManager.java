@@ -79,6 +79,23 @@ public final class BrowserManager {
         callCameraAllowed = camera;
     }
 
+    public static void stopCall() {
+        callMicAllowed = false;
+        callCameraAllowed = false;
+        REQUESTED.remove("call");
+        BrowserSession session = SESSIONS.remove("call");
+        if (session != null) {
+            BROWSER_THREAD.execute(() -> {
+                try {
+                    session.browser().close(true);
+                } catch (Throwable throwable) {
+                    LOGGER.warn("Could not close the phone call browser", throwable);
+                }
+            });
+        }
+        callRoom = null;
+    }
+
     public static BrowserSession getSession(String app) {
         return SESSIONS.get(app);
     }
