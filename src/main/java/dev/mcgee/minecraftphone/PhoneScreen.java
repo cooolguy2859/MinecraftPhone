@@ -61,6 +61,8 @@ public final class PhoneScreen extends Screen {
     private static String selectedCallMode = "facetime";
     private static final List<String> selectedCallPlayers = new ArrayList<>();
     private static String activeCallRoom;
+    private static boolean callMicAllowed;
+    private static boolean callCameraAllowed;
 
     private String page;
     private final String targetPlayer;
@@ -400,9 +402,16 @@ public final class PhoneScreen extends Screen {
                 screenX + screenW / 2, screenY + 68, 0xFFFFFFFF);
         BrowserManager.BrowserSession session = BrowserManager.getSession("call");
         int x = screenX + 8;
-        int y = screenY + 94;
+        drawPill(context, callMicAllowed ? "Mic allowed" : "Allow mic",
+                screenX + 10, screenY + 78, (screenW - 26) / 2, 22,
+                callMicAllowed ? 0xFF267B52 : 0xFF34445B);
+        drawPill(context, callCameraAllowed ? "Camera allowed" : "Allow camera",
+                screenX + 16 + (screenW - 26) / 2, screenY + 78,
+                (screenW - 26) / 2, 22,
+                callCameraAllowed ? 0xFF267B52 : 0xFF34445B);
+        int y = screenY + 105;
         int w = screenW - 16;
-        int h = screenH - 160;
+        int h = screenH - 175;
         if (session != null) {
             session.uploadTexture(client);
             if (session.texture().hasTexture()) {
@@ -865,6 +874,9 @@ public final class PhoneScreen extends Screen {
             if (my >= startButtonY && my <= startButtonY + 30) {
                 if (!selectedCallPlayers.isEmpty()) {
                     activeCallRoom = "MinecraftPhone-" + java.util.UUID.randomUUID().toString().replace("-", "");
+                    callMicAllowed = false;
+                    callCameraAllowed = false;
+                    BrowserManager.setCallPermissions(false, false);
                     String invite = BrowserManager.startCall(activeCallRoom);
                     if (client.getNetworkHandler() != null) {
                         for (String playerName : selectedCallPlayers) {
@@ -910,10 +922,36 @@ public final class PhoneScreen extends Screen {
             return true;
         }
 
-        if ("active_call".equals(page)
-                && my >= screenY + screenH - 62 && my <= screenY + screenH - 25) {
-            navigate("calls");
-            return true;
+        if ("active_call".equals(page)) {
+            int half = (screenW - 26) / 2;
+            if (my >= screenY + 76 && my <= screenY + 102) {
+                if (mx >= screenX + 10 && mx <= screenX + 10 + half) {
+                    callMicAllowed = !callMicAllowed;
+                    BrowserManager.setCallPermissions(callMicAllowed, callCameraAllowed);
+                    return true;
+                }
+                if (mx >= screenX + 16 + half && mx <= screenX + screenW - 10) {
+                    callCameraAllowed = !callCameraAllowed;
+                    BrowserManager.setCallPermissions(callMicAllowed, callCameraAllowed);
+                    return true;
+                }
+            }
+            if (my >= screenY + screenH - 62 && my <= screenY + screenH - 25) {
+                callMicAllowed = false;
+                callCameraAllowed = false;
+                BrowserManager.setCallPermissions(false, false);
+                navigate("calls");
+                return true;
+            }
+            int bx = screenX + 8;
+            int by = screenY + 105;
+            int bw = screenW - 16;
+            int bh = screenH - 175;
+            if (mx >= bx && mx < bx + bw && my >= by && my < by + bh) {
+                BrowserManager.mousePress("call", (mx - bx) * BrowserManager.VIEW_WIDTH / bw,
+                        (my - by) * BrowserManager.VIEW_HEIGHT / bh, click.button());
+                return true;
+            }
         }
 
         if ("camera".equals(page)
