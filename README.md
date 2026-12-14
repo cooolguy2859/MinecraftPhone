@@ -6,7 +6,7 @@ An iPhone-inspired client-side phone interface for Minecraft Java 1.21.11 using 
 
 - `/phone` toggles the cosmetic phone over the offhand. It does not add or remove an inventory item.
 - `/phone on` enables the phone visual; `/phone off` hides it.
-- With the phone visual enabled, right-click opens the phone UI and consumes the interaction. Press **P** to open it directly, and **H** to toggle the visual. Both keys can be rebound in Options → Controls → Key Binds → Minecraft Phone.
+- Press **P** to open the phone UI and **H** to toggle the phone visual. Both keys can be rebound in Options → Controls → Key Binds → Minecraft Phone. Right-click remains normal Minecraft interaction, including while the phone visual is enabled.
 - The real offhand item remains equipped in the inventory; only its rendered appearance is replaced.
 
 The command and phone display are client-side. No server plugin, crafting recipe, or server permission is needed.
